@@ -1,0 +1,91 @@
+{
+  "out_dir": "audio/ambience",
+  "sr": 22050,
+  "sounds": [
+    {
+      "out": "ocean_loop.wav",
+      "duration": 6.8,
+      "loop": 0.35,
+      "layers": [
+        {"type": "sfx", "kind": "waves", "params": {"dur": 7.2, "size": 0.55, "period": 6.8, "seed": 12}},
+        {"type": "sfx", "kind": "birds", "params": {"dur": 7.2, "species": "chirp", "seed": 18}, "gain": 0.25}
+      ],
+      "fx": [{"type": "lowpass", "cutoff": 3400}, {"type": "mono"}],
+      "normalize": -3.0
+    },
+    {
+      "out": "bar_groove_loop.wav",
+      "bpm": 124,
+      "beats": 16,
+      "loop": "fold",
+      "layers": [
+        {
+          "type": "seq",
+          "inst": "guitar",
+          "steps": "[D3,A3,C4,F4]:1.5 [D3,A3,C4,F4]:1 [D3,A3,C4,F4]:1.5 | [G3,B3,D4,F4]:1.5 [G3,B3,D4,F4]:1 [G3,B3,D4,F4]:1.5 | [C3,G3,B3,E4]:1.5 [C3,G3,B3,E4]:1 [C3,G3,B3,E4]:1.5 | [A2,G3,C#4,E4]:1.5 [A2,G3,C#4,E4]:1 [A2,G3,C#4,E4]:1.5",
+          "step": 1,
+          "gain": 0.55,
+          "vel": 0.65,
+          "legato": 0.8,
+          "strum": 0.014
+        },
+        {
+          "type": "seq",
+          "inst": "upright_bass",
+          "steps": "D2:1.5 A2:.5 D2:1.5 A2:.5 | G2:1.5 D3:.5 G2:1.5 D3:.5 | C2:1.5 G2:.5 C2:1.5 G2:.5 | A2:1.5 E2:.5 A2:1.5 E2:.5",
+          "step": 1,
+          "gain": 0.72
+        },
+        {
+          "type": "pattern",
+          "kind": "shaker",
+          "steps": "xxXxxxXxxxXxxxXx",
+          "gain": 0.2,
+          "bars": 4
+        },
+        {
+          "type": "sfx",
+          "kind": "crowd",
+          "params": {"mood": "murmur", "size": 0.2, "dur": 7.7, "lang": "en", "seed": 21},
+          "gain": 0.32
+        }
+      ],
+      "fx": [{"type": "lowpass", "cutoff": 3500}, {"type": "reverb", "mix": 0.14, "size": 0.4}, {"type": "mono"}],
+      "normalize": -3.0
+    },
+    {
+      "out": "market_loop.wav",
+      "duration": 4.7,
+      "loop": 0.3,
+      "layers": [
+        {"type": "sfx", "kind": "crowd", "params": {"mood": "murmur", "size": 0.55, "dur": 5.0, "lang": "en", "seed": 63}, "gain": 0.8},
+        {"type": "sfx", "kind": "car_horn", "params": {"dur": 0.28, "honks": 2, "freq": 460, "seed": 9}, "at": 1.8, "gain": 0.22}
+      ],
+      "fx": [{"type": "lowpass", "cutoff": 3400}, {"type": "mono"}],
+      "normalize": -3.0
+    },
+    {
+      "out": "pagoda_loop.wav",
+      "duration": 5.2,
+      "loop": 0.35,
+      "layers": [
+        {"type": "drum", "kind": "windchimes", "params": {"dur": 5.5, "density": 2.4, "tune": 660, "seed": 8}, "gain": 0.45},
+        {"type": "seq", "inst": "singing_bowl", "steps": "C4:2.5 -:0.5 G3:2.5", "vel": 0.45, "params": {"decay": 4.0}, "gain": 0.55},
+        {"type": "sfx", "kind": "birds", "params": {"dur": 5.5, "species": "coo", "seed": 31}, "gain": 0.35}
+      ],
+      "fx": [{"type": "lowpass", "cutoff": 3200}, {"type": "reverb", "mix": 0.2, "size": 0.55}, {"type": "mono"}],
+      "normalize": -3.0
+    },
+    {
+      "out": "park_loop.wav",
+      "duration": 4.7,
+      "loop": 0.3,
+      "layers": [
+        {"type": "sfx", "kind": "birds", "params": {"dur": 5.0, "species": "song", "seed": 14}, "gain": 0.75},
+        {"type": "sfx", "kind": "birds", "params": {"dur": 5.0, "species": "chirp", "seed": 27}, "gain": 0.4}
+      ],
+      "fx": [{"type": "lowpass", "cutoff": 3600}, {"type": "mono"}],
+      "normalize": -3.5
+    }
+  ]
+}

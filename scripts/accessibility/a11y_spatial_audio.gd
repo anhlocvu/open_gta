@@ -70,6 +70,15 @@ var _wav_sonar: AudioStreamWAV
 var _wav_explosion: AudioStreamWAV
 var _wav_metal_hit: AudioStreamWAV
 var _wav_fire_alarm: AudioStreamWAV
+var _wav_market: AudioStreamWAV
+var _wav_pagoda: AudioStreamWAV
+var _wav_park: AudioStreamWAV
+var _wav_steps: Array[AudioStreamWAV] = []
+var _wav_shots_player: Array[AudioStreamWAV] = []
+
+
+func using_genny_assets() -> bool:
+	return _wav_shot_player != null and _wav_shot_player.resource_path.begins_with("res://audio/")
 
 
 func _ready() -> void:
@@ -192,7 +201,8 @@ func _play_ui(stream: AudioStream, base_db := -8.0, pitch := 1.0, bus_name := "A
 
 func play_gunshot(pos: Vector3, is_local: bool, is_ally: bool) -> void:
 	if is_local:
-		_play_ui(_wav_shot_player, -6.0, randf_range(0.96, 1.04), "SFX")
+		var s: AudioStreamWAV = _wav_shots_player[randi() % _wav_shots_player.size()] if not _wav_shots_player.is_empty() else _wav_shot_player
+		_play_ui(s, -6.0, randf_range(0.96, 1.04), "SFX")
 	elif is_ally:
 		_play_3d(_wav_shot_ally, pos, -5.0, randf_range(0.95, 1.05), 9.0, "SFX")
 	else:
@@ -219,13 +229,14 @@ func play_npc_reaction(pos: Vector3, downed: bool) -> void:
 
 func play_footstep(pos: Vector3, is_local: bool, sprinting: bool) -> void:
 	var pitch := 1.12 if sprinting else 0.94
+	var step_wav: AudioStreamWAV = _wav_steps[randi() % _wav_steps.size()] if not _wav_steps.is_empty() else _wav_step
 	if is_local:
-		_play_ui(_wav_step, -14.0, pitch, "SFX")
+		_play_ui(step_wav, -14.0, pitch, "SFX")
 	elif not _pool_ped_3d.is_empty():
 		var p := _pick_idle_3d(_pool_ped_3d, false)
 		p.stop()
 		p.global_position = pos
-		p.stream = _wav_step
+		p.stream = step_wav
 		p.pitch_scale = pitch * randf_range(0.94, 1.08)
 		p.volume_db = -11.0 if sprinting else -14.0
 		p.play()
@@ -413,6 +424,27 @@ func _ensure_ambience(game: Node) -> void:
 	bar.volume_db = -12.0
 	_ambience_players.append(bar)
 
+	if city.get("market_pos") != null and _wav_market:
+		var mkt := _make_3d_player("Ambience", 8.0, 48.0, false)
+		mkt.stream = _wav_market
+		mkt.global_position = city.market_pos + Vector3(0.0, 1.8, 0.0)
+		mkt.volume_db = -13.0
+		_ambience_players.append(mkt)
+
+	if city.get("pagoda_pos") != null and _wav_pagoda:
+		var pag := _make_3d_player("Ambience", 7.5, 45.0, false)
+		pag.stream = _wav_pagoda
+		pag.global_position = city.pagoda_pos + Vector3(0.0, 1.8, 0.0)
+		pag.volume_db = -12.5
+		_ambience_players.append(pag)
+
+	if city.get("park_pos") != null and _wav_park:
+		var prk := _make_3d_player("Ambience", 9.0, 52.0, false)
+		prk.stream = _wav_park
+		prk.global_position = city.park_pos + Vector3(0.0, 2.0, 0.0)
+		prk.volume_db = -13.5
+		_ambience_players.append(prk)
+
 
 func _tick_aircraft_audio(game: Node, delta: float = 0.016) -> void:
 	var jet := game.get("active_aircraft") as Aircraft
@@ -541,50 +573,66 @@ func _tick_ped_audio(tree: SceneTree, origin: Vector3, delta: float) -> void:
 				_ped_step_cd.erase(k)
 
 
+static func _load_or_fallback(path: String, loop: bool, fallback: Callable) -> AudioStreamWAV:
+	var wav := CityAudio.load_genny_wav(path, loop)
+	if wav:
+		return wav
+	return fallback.call()
+
+
 func _build_streams() -> void:
 	if _wav_cache.is_empty():
-		_wav_cache["shot_player"] = _make_shot(0.11, 140.0, 0.75)
-		_wav_cache["shot_enemy"] = _make_shot(0.12, 190.0, 0.8)
-		_wav_cache["shot_ally"] = _make_shot(0.10, 120.0, 0.65)
-		_wav_cache["step"] = _make_step()
-		_wav_cache["hit"] = _make_tone_sweep(0.065, 1180.0, 880.0, 0.55)
-		_wav_cache["armor_break"] = _make_armor_break()
-		_wav_cache["headshot"] = _make_double_tone(0.13, 1320.0, 1760.0)
-		_wav_cache["hurt"] = _make_tone_sweep(0.14, 180.0, 75.0, 0.75)
-		_wav_cache["empty"] = _make_tone_sweep(0.04, 1500.0, 600.0, 0.4)
-		_wav_cache["reload_start"] = _make_tone_sweep(0.08, 420.0, 620.0, 0.35)
-		_wav_cache["reload_done"] = _make_double_tone(0.11, 660.0, 990.0)
-		_wav_cache["plate_done"] = _make_double_tone(0.12, 520.0, 780.0)
-		_wav_cache["pickup"] = _make_double_tone(0.10, 740.0, 1110.0)
-		_wav_cache["beacon"] = _make_tone_sweep(0.13, 660.0, 660.0, 0.45)
-		_wav_cache["crosshair"] = _make_tone_sweep(0.045, 760.0, 760.0, 0.35)
-		_wav_cache["obstacle"] = _make_tone_sweep(0.035, 320.0, 220.0, 0.3)
-		_wav_cache["punch_swing"] = _make_noise_whoosh(0.12, 260.0, 140.0, 0.42)
-		_wav_cache["punch_hit"] = _make_shot(0.13, 95.0, 0.85)
-		_wav_cache["npc_scare"] = _make_tone_sweep(0.16, 480.0, 690.0, 0.45)
-		_wav_cache["npc_down"] = _make_tone_sweep(0.14, 140.0, 58.0, 0.6)
-		_wav_cache["jump"] = _make_tone_sweep(0.09, 220.0, 390.0, 0.3)
-		_wav_cache["land"] = _make_shot(0.08, 72.0, 0.45)
-		_wav_cache["slide"] = _make_noise_whoosh(0.24, 520.0, 220.0, 0.38)
-		_wav_cache["bullet_impact"] = _make_tone_sweep(0.06, 980.0, 320.0, 0.45)
-		_wav_cache["car_door"] = _make_double_tone(0.14, 190.0, 125.0)
-		_wav_cache["car_crash"] = _make_shot(0.26, 70.0, 0.9)
-		_wav_cache["horn"] = _make_chord_tone(0.22, 410.0, 515.0, 0.48)
-		_wav_cache["tire_screech"] = _make_noise_whoosh(0.22, 1650.0, 1420.0, 0.32)
-		_wav_cache["siren"] = _make_siren_loop()
-		_wav_cache["traffic_engine"] = CityAudio.make_engine()
-		_wav_cache["aircraft_engine"] = _make_prop_loop()
-		_wav_cache["ocean"] = _make_ocean_loop()
-		_wav_cache["bar_groove"] = _make_bar_loop()
-		_wav_cache["shop_chime"] = _make_double_tone(0.20, 880.0, 1320.0)
-		_wav_cache["sonar"] = _make_tone_sweep(0.07, 940.0, 860.0, 0.5)
-		_wav_cache["explosion"] = _make_explosion()
-		_wav_cache["metal_hit"] = _make_metal_hit()
-		_wav_cache["fire_alarm"] = _make_tone_sweep(0.24, 520.0, 880.0, 0.55)
+		_wav_cache["shot_player"] = _load_or_fallback("res://audio/sfx/shot_player_0.wav", false, func() -> AudioStreamWAV: return _make_shot(0.11, 140.0, 0.75))
+		_wav_cache["shot_player_1"] = _load_or_fallback("res://audio/sfx/shot_player_1.wav", false, func() -> AudioStreamWAV: return _make_shot(0.11, 155.0, 0.75))
+		_wav_cache["shot_enemy"] = _load_or_fallback("res://audio/sfx/shot_enemy.wav", false, func() -> AudioStreamWAV: return _make_shot(0.12, 190.0, 0.8))
+		_wav_cache["shot_ally"] = _load_or_fallback("res://audio/sfx/shot_ally.wav", false, func() -> AudioStreamWAV: return _make_shot(0.10, 120.0, 0.65))
+		_wav_cache["step"] = _load_or_fallback("res://audio/sfx/step_0.wav", false, func() -> AudioStreamWAV: return _make_step())
+		_wav_cache["step_1"] = _load_or_fallback("res://audio/sfx/step_1.wav", false, func() -> AudioStreamWAV: return _make_step())
+		_wav_cache["step_2"] = _load_or_fallback("res://audio/sfx/step_2.wav", false, func() -> AudioStreamWAV: return _make_step())
+		_wav_cache["step_3"] = _load_or_fallback("res://audio/sfx/step_3.wav", false, func() -> AudioStreamWAV: return _make_step())
+		_wav_cache["hit"] = _load_or_fallback("res://audio/ui/hit.wav", false, func() -> AudioStreamWAV: return _make_tone_sweep(0.065, 1180.0, 880.0, 0.55))
+		_wav_cache["armor_break"] = _load_or_fallback("res://audio/ui/armor_break.wav", false, func() -> AudioStreamWAV: return _make_armor_break())
+		_wav_cache["headshot"] = _load_or_fallback("res://audio/ui/headshot.wav", false, func() -> AudioStreamWAV: return _make_double_tone(0.13, 1320.0, 1760.0))
+		_wav_cache["hurt"] = _load_or_fallback("res://audio/ui/hurt.wav", false, func() -> AudioStreamWAV: return _make_tone_sweep(0.14, 180.0, 75.0, 0.75))
+		_wav_cache["empty"] = _load_or_fallback("res://audio/sfx/empty.wav", false, func() -> AudioStreamWAV: return _make_tone_sweep(0.04, 1500.0, 600.0, 0.4))
+		_wav_cache["reload_start"] = _load_or_fallback("res://audio/sfx/reload_start.wav", false, func() -> AudioStreamWAV: return _make_tone_sweep(0.08, 420.0, 620.0, 0.35))
+		_wav_cache["reload_done"] = _load_or_fallback("res://audio/sfx/reload_done.wav", false, func() -> AudioStreamWAV: return _make_double_tone(0.11, 660.0, 990.0))
+		_wav_cache["plate_done"] = _load_or_fallback("res://audio/sfx/pickup.wav", false, func() -> AudioStreamWAV: return _make_double_tone(0.12, 520.0, 780.0))
+		_wav_cache["pickup"] = _load_or_fallback("res://audio/sfx/pickup.wav", false, func() -> AudioStreamWAV: return _make_double_tone(0.10, 740.0, 1110.0))
+		_wav_cache["beacon"] = _load_or_fallback("res://audio/ui/beacon.wav", false, func() -> AudioStreamWAV: return _make_tone_sweep(0.13, 660.0, 660.0, 0.45))
+		_wav_cache["crosshair"] = _load_or_fallback("res://audio/ui/crosshair.wav", false, func() -> AudioStreamWAV: return _make_tone_sweep(0.045, 760.0, 760.0, 0.35))
+		_wav_cache["obstacle"] = _load_or_fallback("res://audio/ui/obstacle.wav", false, func() -> AudioStreamWAV: return _make_tone_sweep(0.035, 320.0, 220.0, 0.3))
+		_wav_cache["punch_swing"] = _load_or_fallback("res://audio/sfx/punch_swing.wav", false, func() -> AudioStreamWAV: return _make_noise_whoosh(0.12, 260.0, 140.0, 0.42))
+		_wav_cache["punch_hit"] = _load_or_fallback("res://audio/sfx/punch_hit.wav", false, func() -> AudioStreamWAV: return _make_shot(0.13, 95.0, 0.85))
+		_wav_cache["npc_scare"] = _load_or_fallback("res://audio/sfx/npc_scare.wav", false, func() -> AudioStreamWAV: return _make_tone_sweep(0.16, 480.0, 690.0, 0.45))
+		_wav_cache["npc_down"] = _load_or_fallback("res://audio/sfx/npc_down.wav", false, func() -> AudioStreamWAV: return _make_tone_sweep(0.14, 140.0, 58.0, 0.6))
+		_wav_cache["jump"] = _load_or_fallback("res://audio/sfx/jump.wav", false, func() -> AudioStreamWAV: return _make_tone_sweep(0.09, 220.0, 390.0, 0.3))
+		_wav_cache["land"] = _load_or_fallback("res://audio/sfx/land.wav", false, func() -> AudioStreamWAV: return _make_shot(0.08, 72.0, 0.45))
+		_wav_cache["slide"] = _load_or_fallback("res://audio/sfx/slide.wav", false, func() -> AudioStreamWAV: return _make_noise_whoosh(0.24, 520.0, 220.0, 0.38))
+		_wav_cache["bullet_impact"] = _load_or_fallback("res://audio/sfx/bullet_impact.wav", false, func() -> AudioStreamWAV: return _make_tone_sweep(0.06, 980.0, 320.0, 0.45))
+		_wav_cache["car_door"] = _load_or_fallback("res://audio/vehicles/car_door.wav", false, func() -> AudioStreamWAV: return _make_double_tone(0.14, 190.0, 125.0))
+		_wav_cache["car_crash"] = _load_or_fallback("res://audio/vehicles/car_crash.wav", false, func() -> AudioStreamWAV: return _make_shot(0.26, 70.0, 0.9))
+		_wav_cache["horn"] = _load_or_fallback("res://audio/vehicles/horn.wav", false, func() -> AudioStreamWAV: return _make_chord_tone(0.22, 410.0, 515.0, 0.48))
+		_wav_cache["tire_screech"] = _load_or_fallback("res://audio/vehicles/tire_screech.wav", false, func() -> AudioStreamWAV: return _make_noise_whoosh(0.22, 1650.0, 1420.0, 0.32))
+		_wav_cache["siren"] = _load_or_fallback("res://audio/vehicles/siren_loop.wav", true, func() -> AudioStreamWAV: return _make_siren_loop())
+		_wav_cache["traffic_engine"] = _load_or_fallback("res://audio/vehicles/traffic_engine_loop.wav", true, func() -> AudioStreamWAV: return CityAudio.make_engine())
+		_wav_cache["aircraft_engine"] = _load_or_fallback("res://audio/vehicles/aircraft_engine_loop.wav", true, func() -> AudioStreamWAV: return _make_prop_loop())
+		_wav_cache["ocean"] = _load_or_fallback("res://audio/ambience/ocean_loop.wav", true, func() -> AudioStreamWAV: return _make_ocean_loop())
+		_wav_cache["bar_groove"] = _load_or_fallback("res://audio/ambience/bar_groove_loop.wav", true, func() -> AudioStreamWAV: return _make_bar_loop())
+		_wav_cache["market"] = _load_or_fallback("res://audio/ambience/market_loop.wav", true, func() -> AudioStreamWAV: return _make_bar_loop())
+		_wav_cache["pagoda"] = _load_or_fallback("res://audio/ambience/pagoda_loop.wav", true, func() -> AudioStreamWAV: return _make_ocean_loop())
+		_wav_cache["park"] = _load_or_fallback("res://audio/ambience/park_loop.wav", true, func() -> AudioStreamWAV: return _make_ocean_loop())
+		_wav_cache["shop_chime"] = _load_or_fallback("res://audio/sfx/shop_chime.wav", false, func() -> AudioStreamWAV: return _make_double_tone(0.20, 880.0, 1320.0))
+		_wav_cache["sonar"] = _load_or_fallback("res://audio/ui/sonar.wav", false, func() -> AudioStreamWAV: return _make_tone_sweep(0.07, 940.0, 860.0, 0.5))
+		_wav_cache["explosion"] = _load_or_fallback("res://audio/sfx/explosion.wav", false, func() -> AudioStreamWAV: return _make_explosion())
+		_wav_cache["metal_hit"] = _load_or_fallback("res://audio/sfx/metal_hit.wav", false, func() -> AudioStreamWAV: return _make_metal_hit())
+		_wav_cache["fire_alarm"] = _load_or_fallback("res://audio/vehicles/fire_alarm.wav", false, func() -> AudioStreamWAV: return _make_tone_sweep(0.24, 520.0, 880.0, 0.55))
 	_wav_shot_player = _wav_cache["shot_player"]
+	_wav_shots_player = [_wav_cache["shot_player"], _wav_cache["shot_player_1"]]
 	_wav_shot_enemy = _wav_cache["shot_enemy"]
 	_wav_shot_ally = _wav_cache["shot_ally"]
 	_wav_step = _wav_cache["step"]
+	_wav_steps = [_wav_cache["step"], _wav_cache["step_1"], _wav_cache["step_2"], _wav_cache["step_3"]]
 	_wav_hit = _wav_cache["hit"]
 	_wav_armor_break = _wav_cache["armor_break"]
 	_wav_headshot = _wav_cache["headshot"]
@@ -614,6 +662,9 @@ func _build_streams() -> void:
 	_wav_aircraft_engine = _wav_cache["aircraft_engine"]
 	_wav_ocean = _wav_cache["ocean"]
 	_wav_bar_groove = _wav_cache["bar_groove"]
+	_wav_market = _wav_cache["market"]
+	_wav_pagoda = _wav_cache["pagoda"]
+	_wav_park = _wav_cache["park"]
 	_wav_shop_chime = _wav_cache["shop_chime"]
 	_wav_sonar = _wav_cache["sonar"]
 	_wav_explosion = _wav_cache["explosion"]

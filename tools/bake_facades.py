@@ -239,6 +239,8 @@ def main() -> None:
     bake("brick_dark", "red_brick_03", 5, 8, 0.055, 0.16, 0.32, (48, 40, 36), True, (0.82, 0.78, 0.76))
     bake("concrete", "cracked_concrete_wall", 4, 8, 0.07, 0.2, 0.3, (88, 90, 94), True)
     bake("plaster", "painted_plaster_wall", 4, 6, 0.08, 0.22, 0.42, (92, 82, 70), True)
+    bake("plaster_ochre", "painted_plaster_wall", 4, 6, 0.08, 0.22, 0.42, (46, 108, 92), True, (1.12, 0.96, 0.58))
+    bake("plaster_mint", "painted_plaster_wall", 4, 6, 0.08, 0.22, 0.42, (74, 56, 43), True, (0.82, 0.98, 0.92))
     bake_office()
     bake_warehouse()
     bake_road()

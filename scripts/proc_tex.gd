@@ -39,9 +39,19 @@ static func get_tex(id: String) -> ImageTexture:
 			img = _roof()
 		"plaster":
 			img = _plaster(Color("c4b49a"))
+		"plaster_ochre":
+			img = _plaster_shophouse(Color("e6c87a"), Color("2f6e5e"))
+		"plaster_mint":
+			img = _plaster_shophouse(Color("c6dfd6"), Color("4a382b"))
+		"roof_tile":
+			img = _roof_tile()
 		"plaster_emit":
 			img = Image.create(64, 64, false, Image.FORMAT_RGBA8)
 			img.fill(Color(0, 0, 0, 1))
+		"plaster_ochre_emit":
+			img = _plaster_shophouse_emit()
+		"plaster_mint_emit":
+			img = _plaster_shophouse_emit()
 		"wood":
 			img = _wood()
 		"stars":
@@ -183,6 +193,33 @@ static func _plaster(base: Color) -> Image:
 		for x in s:
 			var n := _fbm(x * 0.06, y * 0.06, 3, 19)
 			img.set_pixel(x, y, base.darkened(0.08 - n * 0.1))
+	return img
+
+
+static func _plaster_shophouse(wall_col: Color, shutter_col: Color) -> Image:
+	var img := _plaster(wall_col)
+	_punch_windows(img, 256, 4, 3, shutter_col, Color("f6d486"), 0.42, false)
+	return img
+
+
+static func _plaster_shophouse_emit() -> Image:
+	var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 1))
+	_punch_windows(img, 256, 4, 3, Color.BLACK, Color("f6d486"), 0.42, true)
+	return img
+
+
+static func _roof_tile() -> Image:
+	var s := 256
+	var img := Image.create(s, s, false, Image.FORMAT_RGBA8)
+	var base := Color("a8442a")
+	for y in s:
+		for x in s:
+			var rib := 0.5 + 0.5 * sin(float(x) * 0.48)
+			var row_seam := (y % 28) < 3
+			var n := _hash(x, y, 61) * 0.08
+			var col := base.darkened(0.18 if row_seam else (0.12 - rib * 0.16 - n))
+			img.set_pixel(x, y, col)
 	return img
 
 

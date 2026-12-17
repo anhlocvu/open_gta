@@ -43,6 +43,8 @@ var _banner_seq := 0
 var _next_cop_dyn_id := 0
 var _next_bought_veh_id := 0
 var _next_bought_air_id := 0
+var _foot_cop_cd := 0.0
+var _cop_dispatch_cd := 0.0
 var _settings := ConfigFile.new()
 
 
@@ -455,24 +457,32 @@ func return_to_main_menu() -> void:
 
 func district_name(pos: Vector3) -> String:
 	if city == null:
-		return "Harbor District"
+		return "Saigon Harbor"
 	if city.on_base(pos) or city.near_base_gate(pos):
 		return "Army Base"
 	if city.st_zs.size() > 0 and pos.z < city.st_zs[0] - 6.0:
 		return "Harbor Pier"
+	if pos.distance_to(city.market_pos) < 42.0:
+		return "Cho Lon Market"
+	if pos.distance_to(city.pagoda_pos) < 42.0:
+		return "Jade Pagoda Quarter"
+	if pos.distance_to(city.park_pos) < 38.0:
+		return "Tao Dan Park"
+	if pos.distance_to(city.pho_pos) < 34.0 or pos.distance_to(city.cafe_pos) < 34.0:
+		return "Saigon Old Quarter"
 	if pos.distance_to(city.hospital_pos) < 42.0:
-		return "Hospital District"
+		return "Cho Ray Hospital"
 	if pos.distance_to(city.station_pos) < 42.0:
-		return "Police Precinct"
-	if pos.distance_to(city.spray_pos) < 42.0:
-		return "West Docks"
+		return "District 1 Precinct"
+	if pos.distance_to(city.spray_pos) < 42.0 or pos.distance_to(city.petrol_pos) < 40.0:
+		return "Ben Nghe Docks"
 	if pos.distance_to(city.dealership_pos) < 38.0:
-		return "Auto Dealership"
+		return "Phu Nhuan Auto"
 	if city.st_zs.size() > 3 and pos.z < city.st_zs[3]:
 		return "Warehouse District"
 	if city.st_zs.size() > 10 and absf(pos.x) < 110.0 and pos.z < city.st_zs[10]:
-		return "Downtown"
-	return "North Harbor"
+		return "Saigon Center"
+	return "North Saigon"
 
 
 func _collect_vehicles_by_id() -> Dictionary[String, Vehicle]:
@@ -1049,7 +1059,7 @@ func _process(delta: float) -> void:
 	_spray_cd = maxf(_spray_cd - delta, 0.0)
 	_update_crimes(delta)
 	_update_wanted(delta)
-	_update_cops()
+	_update_cops(delta)
 	_update_civilians()
 	_update_mission()
 	_check_services()
@@ -1077,6 +1087,21 @@ func _try_interact() -> void:
 		return
 	if city.near_bar(player.global_position):
 		_use_bar()
+		return
+	if city.near_pho(player.global_position):
+		_use_pho()
+		return
+	if city.near_cafe(player.global_position):
+		_use_cafe()
+		return
+	if city.near_market(player.global_position):
+		_use_market()
+		return
+	if city.near_pagoda(player.global_position):
+		_use_pagoda()
+		return
+	if city.near_mart(player.global_position):
+		_use_mart()
 		return
 	if _try_crate():
 		return
@@ -1208,6 +1233,85 @@ func _use_bar() -> void:
 	player.stamina = 100.0
 	if a11y and a11y.audio: a11y.audio.play_shop_cue()
 	_flash_banner("WHISKEY  -$40", 1.5)
+
+
+func _use_pho() -> void:
+	if not dev_infinite_money and money < 25:
+		_flash_banner("PHO SAIGON  ·  $25 needed", 1.4)
+		A11yUIHelper.say("Pho Saigon, 25 dollars needed.", true, 2, &"a11y_shop")
+		return
+	if not dev_infinite_money:
+		money -= 25
+	player.heal(50.0)
+	player.stamina = 100.0
+	if a11y and a11y.audio: a11y.audio.play_shop_cue()
+	_flash_banner("PHO BO  +50 HP  -$25", 1.6)
+	A11yUIHelper.say("Ate Pho Bo. Plus 50 health and full stamina.", true, 2, &"a11y_shop")
+
+
+func _use_cafe() -> void:
+	if not dev_infinite_money and money < 15:
+		_flash_banner("STREET CAFE  ·  $15 needed", 1.4)
+		A11yUIHelper.say("Street Cafe, 15 dollars needed.", true, 2, &"a11y_shop")
+		return
+	if not dev_infinite_money:
+		money -= 15
+	player.heal(20.0)
+	player.stamina = 100.0
+	player.stamina_boost_remaining = 45.0
+	if a11y and a11y.audio: a11y.audio.play_shop_cue()
+	_flash_banner("ICED COFFEE  +SPEED  -$15", 1.6)
+	A11yUIHelper.say("Drank iced milk coffee. Stamina boost active.", true, 2, &"a11y_shop")
+
+
+func _use_market() -> void:
+	if not dev_infinite_money and money < 85:
+		_flash_banner("MARKET  ·  $85 needed", 1.4)
+		A11yUIHelper.say("Ben Thanh Market, 85 dollars needed.", true, 2, &"a11y_shop")
+		return
+	if not dev_infinite_money:
+		money -= 85
+	var max_arm := player.tactical.armor_maximum if player.tactical else 100.0
+	player.armor_plates = mini(player.armor_plates + 1, 5)
+	player.vitality.armor = minf(player.vitality.armor + 50.0, max_arm)
+	if a11y and a11y.audio: a11y.audio.play_shop_cue()
+	_flash_banner("MARKET VEST  +ARMOR  -$85", 1.6)
+	A11yUIHelper.say("Bought market vest. Armor restored.", true, 2, &"a11y_shop")
+
+
+func _use_pagoda() -> void:
+	if not dev_infinite_money and money < 50:
+		_flash_banner("PAGODA  ·  $50 needed", 1.4)
+		A11yUIHelper.say("Jade Pagoda, 50 dollars donation needed.", true, 2, &"a11y_shop")
+		return
+	if not dev_infinite_money:
+		money -= 50
+	player.heal(15.0)
+	if heat and heat.stars > 0 and not heat.in_sight:
+		heat.heat = maxf(heat.heat - 22.0, 0.0)
+		heat.stars = maxi(heat.stars - 1, 0)
+		if heat.stars == 0:
+			heat.clear()
+		_last_wanted = heat.stars
+		hud.set_crime(heat.label() if heat.stars > 0 else "")
+		A11yUIHelper.say("Pagoda blessing. Wanted level reduced to %d stars." % heat.stars, true, 2, &"a11y_shop")
+	else:
+		A11yUIHelper.say("Pagoda blessing. Plus 15 health.", true, 2, &"a11y_shop")
+	if a11y and a11y.audio: a11y.audio.play_shop_cue()
+	_flash_banner("PAGODA BLESSING  -$50", 1.6)
+
+
+func _use_mart() -> void:
+	if not dev_infinite_money and money < 35:
+		_flash_banner("CORNER MART  ·  $35 needed", 1.4)
+		A11yUIHelper.say("Corner Mart, 35 dollars needed.", true, 2, &"a11y_shop")
+		return
+	if not dev_infinite_money:
+		money -= 35
+	player.heal(35.0)
+	if a11y and a11y.audio: a11y.audio.play_shop_cue()
+	_flash_banner("BANH MI & WATER  +35 HP  -$35", 1.6)
+	A11yUIHelper.say("Bought Banh Mi and water. Plus 35 health.", true, 2, &"a11y_shop")
 
 
 func _try_crate() -> bool:
@@ -1435,7 +1539,7 @@ func on_vehicle_exploded(v: Vehicle) -> void:
 
 
 func _report(crime: String, pos: Vector3) -> void:
-	var added := heat.report(crime, _witnessed(pos))
+	var added := heat.report(crime, _witnessed(pos), pos)
 	if added > 0:
 		hud.set_crime(heat.label())
 
@@ -1526,16 +1630,89 @@ func _cops_can_see() -> bool:
 	return false
 
 
-func _update_cops() -> void:
+func _pick_cop_spawn_near(origin: Vector3) -> Vector3:
+	if roads and roads.grid_count > 0:
+		var best := Vector3.ZERO
+		var best_score := INF
+		for i in roads.grid_count:
+			var p := roads.nodes[i]
+			var d := origin.distance_to(p)
+			if d < 52.0 or d > 115.0:
+				continue
+			var clear := true
+			for node in get_tree().get_nodes_in_group("vehicles"):
+				var v := node as Node3D
+				if v and is_instance_valid(v) and v.global_position.distance_to(p) < 7.0:
+					clear = false
+					break
+			if clear and absf(d - 72.0) < best_score:
+				best_score = absf(d - 72.0)
+				best = Vector3(p.x, 0.35, p.z)
+		if best != Vector3.ZERO:
+			return best
+	if city and not city.patrol.is_empty():
+		var fallback := city.patrol[cops.size() % city.patrol.size()]
+		if fallback.distance_to(origin) < 26.0:
+			fallback = city.patrol[(cops.size() + 3) % city.patrol.size()]
+		return Vector3(fallback.x, 0.35, fallback.z)
+	return Vector3(origin.x + 65.0, 0.35, origin.z)
+
+
+func _deploy_foot_officer(cop: Vehicle) -> void:
+	if cop == null or not is_instance_valid(cop):
+		return
+	var ped := Pedestrian.new()
+	ped.is_officer = true
+	ped.temp_pursuit = true
+	ped.mood = Pedestrian.Mood.CHASE
+	add_child(ped)
+	var offset := cop.global_transform.basis.x * 2.1 + Vector3(0.0, 0.15, 0.0)
+	var spawn_p := cop.global_position + offset
+	ped.setup([spawn_p], 0, 1)
+	ped.global_position = spawn_p
+	ped.mood = Pedestrian.Mood.CHASE
+
+
+func _update_cops(delta := 0.016) -> void:
+	_foot_cop_cd = maxf(_foot_cop_cd - delta, 0.0)
+	_cop_dispatch_cd = maxf(_cop_dispatch_cd - delta, 0.0)
+	for i in range(cops.size() - 1, -1, -1):
+		if not is_instance_valid(cops[i]):
+			cops.remove_at(i)
 	var need := heat.cop_count()
-	while cops.size() < need:
-		var spawn: Vector3 = city.patrol[cops.size() % city.patrol.size()]
-		var me := _tracked().global_position
-		if spawn.distance_to(me) < 22.0:
-			spawn = city.patrol[(cops.size() + 3) % city.patrol.size()]
-		_make_cop(spawn, cops.size())
 	var target := _tracked()
-	last_seen_mark.global_position = heat.last_seen
+	var me := target.global_position
+	var nearby_intact := 0
+	var farthest_cop: Vehicle = null
+	var farthest_d := 0.0
+	for cop in cops:
+		if cop.wrecked or cop.exploded or cop.occupied or not cop.has_driver:
+			continue
+		var d := cop.global_position.distance_to(me)
+		if d <= 165.0:
+			nearby_intact += 1
+		if d > farthest_d:
+			farthest_d = d
+			farthest_cop = cop
+	while cops.size() < need:
+		var spawn := _pick_cop_spawn_near(me)
+		var spawned := _make_cop(spawn, cops.size())
+		spawned.rotation.y = A11yRadar.yaw_toward(spawn, me)
+		nearby_intact += 1
+	if heat.stars > 0 and nearby_intact < mini(need, 3) and (_cop_dispatch_cd <= 0.0 or nearby_intact == 0):
+		var backup_pos := _pick_cop_spawn_near(me)
+		if cops.size() < 6:
+			var backup := _make_cop(backup_pos, cops.size())
+			backup.rotation.y = A11yRadar.yaw_toward(backup_pos, me)
+		elif farthest_cop != null and farthest_d > 175.0:
+			farthest_cop.global_position = backup_pos
+			farthest_cop.rotation.y = A11yRadar.yaw_toward(backup_pos, me)
+			farthest_cop.speed = 10.0
+			farthest_cop.bind_graph(roads)
+			farthest_cop.force_update_transform()
+		_cop_dispatch_cd = 1.6
+	if heat.last_seen != Vector3.ZERO:
+		last_seen_mark.global_position = heat.last_seen
 	for idx in cops.size():
 		var cop := cops[idx]
 		if not is_instance_valid(cop) or cop.occupied or not cop.has_driver or cop.wrecked or cop.exploded:
@@ -1546,11 +1723,22 @@ func _update_cops() -> void:
 			cop.chase_target = null
 		elif heat.in_sight:
 			cop.chase_target = target
-			cop.ai_max_speed = 56.0 + float(heat.stars) * 2.4
+			cop.ai_max_speed = 62.0 + float(heat.stars) * 3.0
 		elif heat.searching():
 			cop.chase_target = last_seen_mark
+			cop.ai_max_speed = 58.0 + float(heat.stars) * 2.5
 		else:
 			cop.chase_target = null
+		if heat.stars >= 2 and not player.in_vehicle and active_aircraft == null and _foot_cop_cd <= 0.0:
+			if cop.global_position.distance_to(player.global_position) < 14.5:
+				var near_officers := 0
+				for node in get_tree().get_nodes_in_group("foot_cops"):
+					var fc := node as Pedestrian
+					if fc and is_instance_valid(fc) and not fc.downed and fc.global_position.distance_to(player.global_position) < 38.0:
+						near_officers += 1
+				if near_officers < mini(heat.stars, 3):
+					_deploy_foot_officer(cop)
+					_foot_cop_cd = 4.0
 
 
 func _update_civilians() -> void:
@@ -1600,6 +1788,19 @@ func _check_services() -> void:
 			_flash_banner("RESPRAY  -$%d" % [0 if dev_infinite_money else 200], 1.8)
 		else:
 			hud.set_prompt("Spray shop  ·  $200 needed")
+	elif city.petrol_contains(active_vehicle) and abs(active_vehicle.speed) < 3.0:
+		if active_vehicle.hp >= 99.5:
+			hud.set_prompt("Petrol Station  ·  Vehicle already full health")
+		elif dev_infinite_money or money >= 100:
+			if not dev_infinite_money:
+				money -= 100
+			active_vehicle.repair()
+			_spray_cd = 4.0
+			if a11y and a11y.audio: a11y.audio.play_shop_cue()
+			_flash_banner("FUEL & REPAIR  -$%d" % [0 if dev_infinite_money else 100], 1.8)
+			A11yUIHelper.say("Petrol station repaired vehicle.", true, 2, &"a11y_shop")
+		else:
+			hud.set_prompt("Petrol Station  ·  $100 needed")
 
 
 func _check_busted(delta: float) -> void:
@@ -1750,6 +1951,8 @@ func _sync_hud() -> void:
 			hud.set_prompt("VEHICLE ON FIRE  ·  E  EXIT NOW!")
 		elif city.spray_contains(active_vehicle):
 			hud.set_prompt("Hold still  ·  respray $200")
+		elif city.petrol_contains(active_vehicle):
+			hud.set_prompt("Hold still  ·  fuel & repair $100")
 		elif can_exit:
 			hud.set_prompt("E  ·  EXIT    Space  ·  e-brake    HP %d" % int(active_vehicle.hp))
 		else:
@@ -1763,6 +1966,21 @@ func _sync_hud() -> void:
 	elif city.near_bar(player.global_position):
 		touch.set_can_interact(true, "DRINK")
 		hud.set_prompt("E  ·  WHISKEY $40  ·  heals you")
+	elif city.near_pho(player.global_position):
+		touch.set_can_interact(true, "PHO")
+		hud.set_prompt("E  ·  PHO SAIGON $25  ·  +50 HP & full stamina")
+	elif city.near_cafe(player.global_position):
+		touch.set_can_interact(true, "CAFE")
+		hud.set_prompt("E  ·  ICED COFFEE $15  ·  +20 HP & speed boost")
+	elif city.near_market(player.global_position):
+		touch.set_can_interact(true, "MARKET")
+		hud.set_prompt("E  ·  BEN THANH MARKET $85  ·  armor vest")
+	elif city.near_pagoda(player.global_position):
+		touch.set_can_interact(true, "PRAY")
+		hud.set_prompt("E  ·  JADE PAGODA $50  ·  calm 1 wanted star")
+	elif city.near_mart(player.global_position):
+		touch.set_can_interact(true, "MART")
+		hud.set_prompt("E  ·  CORNER MART $35  ·  Banh Mi +35 HP")
 	elif city.near_base_gate(player.global_position):
 		touch.set_can_interact(false, "BASE")
 		hud.set_prompt("Drive through the open BASE gate  ·  amber arch")

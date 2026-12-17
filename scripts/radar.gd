@@ -88,14 +88,19 @@ func _draw() -> void:
 		var city = game.get("city")
 		if city:
 			var pm := active_cat == A11yRadar.Category.PLACES
-			_blip(origin, city.gun_shop_pos, c, r.x - 8.0, _dim_col(Color("c45a2a"), active_cat, pm), 2.6)
-			_blip(origin, city.bar_pos, c, r.x - 8.0, _dim_col(Color("f0a030"), active_cat, pm), 2.6)
-			_blip(origin, city.hospital_pos, c, r.x - 8.0, _dim_col(Color("3dcc6a"), active_cat, pm), 2.6)
-			_blip(origin, city.station_pos, c, r.x - 8.0, _dim_col(Color("4a66ff"), active_cat, pm), 2.6)
-			_blip(origin, city.spray_pos, c, r.x - 8.0, _dim_col(Color("3aa0ff"), active_cat, pm), 2.6)
-			_blip(origin, city.garage_pos, c, r.x - 8.0, _dim_col(Color("e8c84a"), active_cat, pm), 2.6)
-			_blip(origin, city.dealership_pos, c, r.x - 8.0, _dim_col(Color("48d8ff"), active_cat, pm), 2.8)
-			_blip(origin, city.base_pos, c, r.x - 8.0, _dim_col(Color("6dff88"), active_cat, pm), 3.0)
+			if city.has_method("places_data"):
+				for row in city.places_data():
+					var sz := 3.0 if str(row["id"]) == "place:base" else (2.8 if str(row["id"]) == "place:dealership" else 2.6)
+					_blip(origin, row["position"], c, r.x - 8.0, _dim_col(row["color"], active_cat, pm), sz)
+			else:
+				_blip(origin, city.gun_shop_pos, c, r.x - 8.0, _dim_col(Color("c45a2a"), active_cat, pm), 2.6)
+				_blip(origin, city.bar_pos, c, r.x - 8.0, _dim_col(Color("f0a030"), active_cat, pm), 2.6)
+				_blip(origin, city.hospital_pos, c, r.x - 8.0, _dim_col(Color("3dcc6a"), active_cat, pm), 2.6)
+				_blip(origin, city.station_pos, c, r.x - 8.0, _dim_col(Color("4a66ff"), active_cat, pm), 2.6)
+				_blip(origin, city.spray_pos, c, r.x - 8.0, _dim_col(Color("3aa0ff"), active_cat, pm), 2.6)
+				_blip(origin, city.garage_pos, c, r.x - 8.0, _dim_col(Color("e8c84a"), active_cat, pm), 2.6)
+				_blip(origin, city.dealership_pos, c, r.x - 8.0, _dim_col(Color("48d8ff"), active_cat, pm), 2.8)
+				_blip(origin, city.base_pos, c, r.x - 8.0, _dim_col(Color("6dff88"), active_cat, pm), 3.0)
 	if game and game.has_method("radar_objective"):
 		var obj: Vector3 = game.radar_objective()
 		if obj != Vector3.ZERO:

@@ -1,0 +1,100 @@
+{
+  "out_dir": "audio/sfx",
+  "sr": 22050,
+  "sounds": [
+    {
+      "out": "step_0.wav",
+      "layers": [
+        {"type": "sfx", "kind": "footfall", "params": {"surface": "concrete", "steps": 1, "weight": 0.62, "seed": 11}}
+      ],
+      "fx": [{"type": "mono"}],
+      "normalize": -3.5
+    },
+    {
+      "out": "step_1.wav",
+      "layers": [
+        {"type": "sfx", "kind": "footfall", "params": {"surface": "concrete", "steps": 1, "weight": 0.58, "seed": 22}}
+      ],
+      "fx": [{"type": "mono"}],
+      "normalize": -3.5
+    },
+    {
+      "out": "step_2.wav",
+      "layers": [
+        {"type": "sfx", "kind": "footfall", "params": {"surface": "gravel", "steps": 1, "weight": 0.55, "seed": 33}}
+      ],
+      "fx": [{"type": "mono"}],
+      "normalize": -3.5
+    },
+    {
+      "out": "step_3.wav",
+      "layers": [
+        {"type": "sfx", "kind": "footfall", "params": {"surface": "concrete", "steps": 1, "weight": 0.66, "seed": 44}}
+      ],
+      "fx": [{"type": "mono"}],
+      "normalize": -3.5
+    },
+    {
+      "out": "jump.wav",
+      "layers": [
+        {"type": "sfx", "kind": "whoosh", "params": {"dur": 0.14, "low": 240, "high": 950, "direction": "up"}, "gain": 0.75},
+        {"type": "sfx", "kind": "footfall", "params": {"surface": "concrete", "steps": 1, "weight": 0.7, "seed": 51}, "gain": 0.6}
+      ],
+      "fx": [{"type": "mono"}],
+      "normalize": -3.5
+    },
+    {
+      "out": "land.wav",
+      "layers": [
+        {"type": "sfx", "kind": "footfall", "params": {"surface": "concrete", "steps": 2, "pace": 0.06, "weight": 0.9, "seed": 61}},
+        {"type": "sfx", "kind": "hit", "params": {"dur": 0.12, "tone": 110, "crunch": 0.35}, "gain": 0.45}
+      ],
+      "fx": [{"type": "mono"}],
+      "normalize": -2.5
+    },
+    {
+      "out": "slide.wav",
+      "layers": [
+        {"type": "sfx", "kind": "whoosh", "params": {"dur": 0.32, "low": 240, "high": 1200, "direction": "down"}, "gain": 0.8},
+        {"type": "sfx", "kind": "footfall", "params": {"surface": "gravel", "steps": 1, "weight": 0.75, "seed": 72}, "gain": 0.4}
+      ],
+      "fx": [{"type": "mono"}],
+      "normalize": -3.5
+    },
+    {
+      "out": "pickup.wav",
+      "layers": [
+        {"type": "sfx", "kind": "coin", "params": {"freq": "G5", "up": 5, "wave": "sine"}, "gain": 0.75},
+        {"type": "sfx", "kind": "switch", "params": {"state": "on", "seed": 19}, "gain": 0.45}
+      ],
+      "fx": [{"type": "reverb", "mix": 0.12, "size": 0.3}, {"type": "mono"}],
+      "normalize": -3.0
+    },
+    {
+      "out": "shop_chime.wav",
+      "layers": [
+        {"type": "sfx", "kind": "cash_register", "params": {"bell": 1.0, "seed": 13}}
+      ],
+      "fx": [{"type": "reverb", "mix": 0.14, "size": 0.35}, {"type": "mono"}],
+      "normalize": -2.5
+    },
+    {
+      "out": "npc_scare.wav",
+      "layers": [
+        {"type": "sfx", "kind": "crowd", "params": {"mood": "murmur", "size": 0.12, "dur": 0.35, "lang": "en", "seed": 55}},
+        {"type": "sfx", "kind": "whoosh", "params": {"dur": 0.16, "low": 420, "high": 1200, "direction": "up"}, "gain": 0.3}
+      ],
+      "fx": [{"type": "mono"}],
+      "normalize": -3.0
+    },
+    {
+      "out": "npc_down.wav",
+      "layers": [
+        {"type": "sfx", "kind": "punch", "params": {"dur": 0.22}, "gain": 0.7},
+        {"type": "sfx", "kind": "hit", "params": {"dur": 0.18, "tone": 120, "crunch": 0.4}, "gain": 0.55}
+      ],
+      "fx": [{"type": "mono"}],
+      "normalize": -2.5
+    }
+  ]
+}

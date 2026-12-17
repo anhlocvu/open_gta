@@ -114,6 +114,17 @@ func resolve_locked_target(game: Node, origin: Vector3) -> Dictionary:
 		if dest == Vector3.ZERO:
 			return {}
 		return {"id": locked_target_id, "label": "Current Mission Objective", "category": Category.OBJECTIVES, "position": dest, "distance": origin.distance_to(dest), "node": null, "aim_height": 1.2}
+	if locked_target_id.begins_with("ow_crate:"):
+		var city = game.get("city")
+		var idx_str := locked_target_id.substr(9)
+		if city and idx_str.is_valid_int():
+			var cidx := int(idx_str)
+			if cidx >= 0 and cidx < city.crate_spawns.size():
+				var cpos: Vector3 = city.crate_spawns[cidx]
+				var taken: Array = game.get("_crate_taken") if game.get("_crate_taken") is Array else []
+				if not (cpos in taken):
+					return {"id": locked_target_id, "label": "Army Rifle Crate", "category": Category.LOOT, "position": cpos, "distance": origin.distance_to(cpos), "node": null, "aim_height": 0.65}
+		return {}
 	if locked_target_id.begins_with("place:"):
 		var city = game.get("city")
 		if city == null:
@@ -182,6 +193,11 @@ func _find_by_id(items: Array[Dictionary], id: String) -> int:
 
 
 static func _places_list(city: Node) -> Array:
+	if city.has_method("places_data"):
+		var out: Array = []
+		for row in city.places_data():
+			out.append([str(row["id"]), str(row["label"]), row["position"]])
+		return out
 	return [
 		["place:gun_shop", "Gun Shop", city.gun_shop_pos],
 		["place:bar", "Bar", city.bar_pos],
@@ -305,6 +321,19 @@ func _collect_open_world(game: Node, origin: Vector3, cat: int, out: Array[Dicti
 					"distance": origin.distance_to(pk.global_position),
 					"node": pk
 				})
+		var taken_crates: Array = game.get("_crate_taken") if game.get("_crate_taken") is Array else []
+		for ci in city.crate_spawns.size():
+			var cpos: Vector3 = city.crate_spawns[ci]
+			if cpos in taken_crates:
+				continue
+			out.append({
+				"id": "ow_crate:%d" % ci,
+				"label": "Army Rifle Crate",
+				"category": Category.LOOT,
+				"position": cpos,
+				"distance": origin.distance_to(cpos),
+				"node": null
+			})
 	if cat in [Category.ALL, Category.ENEMIES]:
 		var tree := game.get_tree()
 		if tree:

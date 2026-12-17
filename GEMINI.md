@@ -362,6 +362,46 @@ Fixed Auto-Walk trapping inside `Vehicle Dealership` (and enclosed storefronts `
   - Verified `OperationChaos.exe --headless --quit-after 5` exits cleanly (`exit code 0`).
 - Note: Interactive driving/walking feel and live Windows `NVDA.exe` speech output remain to be manually verified by the user.
 
+
+## Session: 2026-12-17 — Vietnamese Neighborhood Overhaul, 18-Place Radar, Active Police Pursuit & Genny Audio Suite
+
+### Summary
+Upgraded **Operation Chaos** (`GTA-mini`, Godot 4.7.2) across four integrated pillars governed by SpecKit (`specs/010-vietnam-city-police-radar-genny/`) and ECC TDD: unified and expanded Radar `Places` from 8 to 18 landmarks (plus Army Rifle Crates in `Loot`), fixed all root causes causing police cars to freeze instead of chasing wanted players, transformed the city with Vietnamese shophouse aesthetics and 6 new interactive venues, and replaced raw GDScript sine-wave synth audio with 46 offline-rendered `genny 0.2.0` WAV assets.
+
+### Key Changes
+- **Active GTA-Style Police Pursuit (`scripts/wanted_system.gd`, `scripts/vehicle.gd`, `scripts/pedestrian.gd`, `scripts/game.gd`, `scripts/city.gd`)**:
+  - Updated `WantedSystem.report()` to accept `crime_pos`, recording `last_seen` and activating `_search` immediately when `stars > 0` even out of cop line-of-sight.
+  - Upgraded `Vehicle._ai_drive()` with `RoadGraph.astar_path()` pursuit routing, lateral left/right whisker avoidance around traffic/walls, ramming/intercept exemption when `car_q` detects `chase_target`, red-light bypass during active chase, and timed reverse-and-turn stall recovery (`_ai_recover_t`).
+  - Normalized `City.cop_spawns` height (`0.35`) and upgraded `Game._update_cops()` to dynamically spawn/redeploy cruisers onto clear road intersections `52m–115m` away when units are distant or wrecked, and deploy armed pursuing foot officers (`Pedestrian.temp_pursuit`, shooting at `stars >= 3`) when cruisers intercept an on-foot player at `>= 2` stars.
+- **Expanded 18-Place Radar & Crate Loot (`scripts/city.gd`, `scripts/accessibility/a11y_radar.gd`, `scripts/radar.gd`)**:
+  - Centralized `City.places_data()` exposing 18 landmarks: the original 8 (`Gun Shop`, `Bar`, `Pay and Spray`, `Drop Warehouse`, `Hospital`, `Police Station`, `Army Base`, `Vehicle Dealership`), 4 previously unlisted existing landmarks (`Harbor Pier`, `Central Park`, `Saigon Landmark`, `Army Airfield`), and 6 new Vietnamese venues (`Pho Saigon`, `Street Cafe`, `Ben Thanh Market`, `Jade Pagoda`, `Petrol Station`, `Corner Mart`).
+  - Wired `A11yRadar._places_list()` and `Radar._draw()` dynamically to `City.places_data()`, and surfaced uncollected `crate_spawns` (`Army Rifle Crate`) in `Category.LOOT`.
+- **Vietnamese Neighborhood & 6 Interactive Venues (`scripts/city.gd`, `scripts/city_nav_builder.gd`, `scripts/proc_tex.gd`, `tools/bake_facades.py`, `scripts/player.gd`, `scripts/game.gd`)**:
+  - Added `plaster_ochre`, `plaster_mint`, and `roof_tile` procedural textures/materials, colored street awnings, terracotta trim, park plaza/benches (relocating the mis-placed landmark skyscraper out of Central Park `(4,6)` into `(4,5)`), and Vietnamese-inspired district names (`Cho Lon Market`, `Jade Pagoda Quarter`, `Tao Dan Park`, `Saigon Old Quarter`, `Cho Ray Hospital`, `District 1 Precinct`, `Ben Nghe Docks`, `Phu Nhuan Auto`, `Saigon Center`, `North Saigon`, while preserving `Harbor Pier`, `Army Base`, `Warehouse District`).
+  - Built 6 unobstructed venues with `CityNavBuilder` entrance/apron portals and services: `Pho Saigon` (`$25`, +50 HP & full stamina), `Street Cafe` (`$15`, +20 HP & 45s `stamina_boost_remaining` sprint boost), `Ben Thanh Market` (`$85`, armor vest/plate), `Jade Pagoda` (`$50`, calms 1 wanted star when unseen +15 HP), `Petrol Station` (`$100` vehicle repair pad), and `Corner Mart` (`$35`, +35 HP).
+- **Genny Offline Audio Suite (`audio/batches/*.json`, `audio/{sfx,vehicles,ambience,ui}/*.wav`, `scripts/accessibility/a11y_spatial_audio.gd`, `scripts/city_audio.gd`)**:
+  - Rendered 46 mono 22050Hz WAV assets (imported with `compress/mode=0` PCM16 and `edit/loop_mode=1` on loops) using `genny 0.2.0` covering multi-variant `gunshot` & `footfall`, `reload`, `ricochet`, `explosion` + `glass_break`, `punch`, `cash_register`, `car_engine` (`bright=0`, `<2.1kHz` player cabin loop + traffic + radial aircraft prop), `siren`, `car_horn`, `waves`, `crowd`, `windchimes` + `singing_bowl`, `birds`, `radar`/`sonar`, and `wanted_stinger`.
+  - Wired `CityAudio.load_genny_wav()` and `A11ySpatialAudio` (adding Market, Pagoda, and Park 3D ambience zones + variant cycling) while keeping safe procedural fallbacks.
+
+### Verified Checks (Post-Final-Edit, Headless)
+- `tests/test_accessibility.gd`: 94 checks, 0 failures
+- `tests/test_vietnam_city_and_audio.gd`: 36 checks, 0 failures
+- `tests/test_police_pursuit.gd`: 7 checks, 0 failures
+- `tests/test_accessibility_speech.gd`: 20 checks, 0 failures
+- `tests/test_save_and_audio.gd`: 63 checks, 0 failures
+- `tests/test_dealership_and_dev.gd`: 21 checks, 0 failures
+- `tests/test_stage_one.gd`: 24 checks, 0 failures
+- `tests/test_combat.gd`: 44 checks, 0 failures
+- `tests/test_cover.gd`: 10 checks, 0 failures
+- `tests/test_game_integration.gd`: 18 checks, 0 failures
+- `tests/test_harbor_feel.gd`: 13 checks, 0 failures
+- Total headless verified: **350 checks, 0 failures**.
+- `godot_console --headless --path . --quit-after 3`: exit `0`.
+- **Windows Release Export**:
+  - Exported `export/windows/OperationChaos.exe` (`109,149,184` bytes) and `export/windows/OperationChaos.pck` (`117,594,984` bytes).
+  - Verified `export/windows/OperationChaos.exe --headless --quit-after 5` exits cleanly (`exit code 0`).
+- Note: Interactive gameplay feel, real audio hardware listening, and live Windows `NVDA.exe` speech output remain to be manually confirmed by the user.
+
 <!-- graft:start -->
 ## Graft — repo context graph
 

@@ -52,6 +52,7 @@ var tactical: TacticalConfig
 var armor_plates := 0
 var plate_remaining := 0.0
 var sprint_to_fire_remaining := 0.0
+var stamina_boost_remaining := 0.0
 var sprinting := false
 var _sprint_block_remaining := 0.0
 var first_person_visual := false
@@ -126,6 +127,7 @@ func _physics_process(delta: float) -> void:
 	slide_cooldown = maxf(slide_cooldown - delta, 0.0)
 	tactical_cooldown = maxf(tactical_cooldown - delta, 0.0)
 	tactical_remaining = maxf(tactical_remaining - delta, 0.0)
+	stamina_boost_remaining = maxf(stamina_boost_remaining - delta, 0.0)
 	var touch_input := get_tree().get_first_node_in_group("touch") as TouchControls
 	aiming = weapon != Arsenal.Id.NONE and (Input.is_action_pressed("aim") or (touch_input != null and touch_input.aiming)) and slide_remaining <= 0.0 and plate_remaining <= 0.0
 	if tactical and aiming:
@@ -168,10 +170,13 @@ func _physics_process(delta: float) -> void:
 	var want_sprint := (sprint_input or tactical_remaining > 0.0) and stamina > 4.0 and not aiming and not crouched and not in_cover and reload_remaining <= 0.0 and plate_remaining <= 0.0 and _sprint_block_remaining <= 0.0 and (tactical == null or not fire_held)
 	sprinting = want_sprint and dir.length_squared() > 0.05
 	if want_sprint and dir.length_squared() > 0.05:
-		stamina = maxf(stamina - 18.0 * delta, 0.0)
+		if stamina_boost_remaining <= 0.0:
+			stamina = maxf(stamina - 18.0 * delta, 0.0)
 	else:
 		stamina = minf(stamina + 12.0 * delta, 100.0)
 	var speed := SPRINT_SPEED if want_sprint else WALK_SPEED
+	if stamina_boost_remaining > 0.0:
+		speed *= 1.12
 	if weapon != Arsenal.Id.NONE:
 		speed *= Arsenal.data(weapon).mobility
 	if crouched:

@@ -1,0 +1,102 @@
+{
+  "out_dir": "audio/vehicles",
+  "sr": 22050,
+  "sounds": [
+    {
+      "out": "player_engine_loop.wav",
+      "duration": 3.3,
+      "loop": 0.3,
+      "layers": [
+        {
+          "type": "sfx",
+          "kind": "car_engine",
+          "params": {"rpm": 2100, "cylinders": 4, "load": 0.45, "rough": 0.18, "pipe": 0.005, "body": 0.9, "bright": 0.0, "seed": 7, "dur": 3.6}
+        }
+      ],
+      "fx": [{"type": "lowpass", "cutoff": 2100}, {"type": "mono"}],
+      "normalize": -2.5
+    },
+    {
+      "out": "traffic_engine_loop.wav",
+      "duration": 3.3,
+      "loop": 0.3,
+      "layers": [
+        {
+          "type": "sfx",
+          "kind": "car_engine",
+          "params": {"rpm": 2400, "cylinders": 4, "load": 0.55, "rough": 0.26, "pipe": 0.0045, "body": 1.0, "bright": 0.22, "seed": 19, "dur": 3.6}
+        }
+      ],
+      "fx": [{"type": "lowpass", "cutoff": 3400}, {"type": "mono"}],
+      "normalize": -2.0
+    },
+    {
+      "out": "aircraft_engine_loop.wav",
+      "duration": 3.3,
+      "loop": 0.3,
+      "layers": [
+        {
+          "type": "sfx",
+          "kind": "car_engine",
+          "params": {"rpm": 1650, "cylinders": 6, "load": 0.65, "rough": 0.42, "pipe": 0.009, "body": 1.0, "bright": 0.12, "seed": 88, "dur": 3.6}
+        }
+      ],
+      "fx": [{"type": "lowpass", "cutoff": 2300}, {"type": "mono"}],
+      "normalize": -2.0
+    },
+    {
+      "out": "siren_loop.wav",
+      "duration": 1.8,
+      "loop": 0.2,
+      "layers": [
+        {"type": "sfx", "kind": "siren", "params": {"low": 560, "high": 1080, "rate": 0.85, "dur": 2.0}}
+      ],
+      "fx": [{"type": "lowpass", "cutoff": 3600}, {"type": "reverb", "mix": 0.12, "size": 0.4}, {"type": "mono"}],
+      "normalize": -2.0
+    },
+    {
+      "out": "car_door.wav",
+      "layers": [
+        {"type": "sfx", "kind": "knock", "params": {"count": 1, "surface": "metal", "force": 0.8, "seed": 5}, "gain": 0.7},
+        {"type": "sfx", "kind": "door", "params": {}, "at": 0.02, "gain": 0.85}
+      ],
+      "fx": [{"type": "mono"}],
+      "normalize": -2.0
+    },
+    {
+      "out": "car_crash.wav",
+      "layers": [
+        {"type": "sfx", "kind": "explosion", "params": {"dur": 0.42, "boom": 0.85}, "gain": 0.8},
+        {"type": "sfx", "kind": "glass_break", "params": {"size": 0.45, "seed": 14}, "at": 0.02, "gain": 0.65},
+        {"type": "sfx", "kind": "steel_ball", "params": {"surface": "metal", "force": 1.0, "seed": 9}, "gain": 0.7}
+      ],
+      "fx": [{"type": "reverb", "mix": 0.16, "size": 0.45}, {"type": "mono"}],
+      "normalize": -1.5
+    },
+    {
+      "out": "horn.wav",
+      "layers": [
+        {"type": "sfx", "kind": "car_horn", "params": {"dur": 0.34, "honks": 1, "freq": 415, "seed": 3}}
+      ],
+      "fx": [{"type": "reverb", "mix": 0.12, "size": 0.35}, {"type": "mono"}],
+      "normalize": -2.0
+    },
+    {
+      "out": "tire_screech.wav",
+      "layers": [
+        {"type": "sfx", "kind": "creak", "params": {"dur": 0.42, "pitch": 1.85, "seed": 29}, "gain": 0.55},
+        {"type": "sfx", "kind": "whoosh", "params": {"dur": 0.4, "low": 1200, "high": 2800, "direction": "down"}, "gain": 0.55}
+      ],
+      "fx": [{"type": "lowpass", "cutoff": 3400}, {"type": "mono"}],
+      "normalize": -2.5
+    },
+    {
+      "out": "fire_alarm.wav",
+      "layers": [
+        {"type": "sfx", "kind": "alarm", "params": {"freq": 620, "freq2": 860, "rate": 5.0, "dur": 0.6, "wave": "triangle"}}
+      ],
+      "fx": [{"type": "lowpass", "cutoff": 3200}, {"type": "mono"}],
+      "normalize": -2.5
+    }
+  ]
+}

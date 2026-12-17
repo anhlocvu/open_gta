@@ -14,6 +14,7 @@ var path_i := 0
 var mood: Mood = Mood.WALK
 var downed := false
 var is_officer := false
+var temp_pursuit := false
 var vitality := HealthComponent.new()
 var wealth_tier: WealthTier = WealthTier.MIDDLE
 var cash_dropped := false
@@ -21,6 +22,7 @@ var loot_weapon_id: int = Arsenal.Id.NONE
 
 var _down_t := 0.0
 var _wait_t := 0.0
+var _chase_fire_cd := 1.2
 var _look: Node3D
 var _anim: AnimationPlayer
 var _flee_target := Vector3.ZERO
@@ -210,15 +212,30 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if mood == Mood.CHASE:
-		var ply := get_tree().get_first_node_in_group("player") as Node3D
+		var game := get_tree().current_scene
+		var wanted := int(game.get_wanted()) if (game and game.has_method("get_wanted")) else 0
+		if temp_pursuit and wanted <= 0:
+			queue_free()
+			return
+		var ply := get_tree().get_first_node_in_group("player") as Player
 		if ply:
 			var to := ply.global_position - global_position
 			to.y = 0.0
-			if to.length() > 0.2:
+			var dist := to.length()
+			if dist > 0.2:
 				var dir := to.normalized()
 				velocity.x = dir.x * 6.1
 				velocity.z = dir.z * 6.1
 				rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), 1.0 - exp(-10.0 * delta))
+			_chase_fire_cd = maxf(_chase_fire_cd - delta, 0.0)
+			if is_officer and wanted >= 3 and dist > 4.2 and dist < 24.0 and not ply.in_vehicle and _chase_fire_cd <= 0.0:
+				if WantedSystem.has_los(get_world_3d(), global_position, ply.global_position):
+					_chase_fire_cd = 1.85
+					ply.take_damage(8.0)
+					if game and game.get("shot_effects") and game.shot_effects:
+						game.shot_effects.emit_shot(global_position + Vector3(0, 1.4, 0), ply.global_position + Vector3(0, 1.2, 0))
+					if game and game.get("a11y") and game.a11y:
+						game.a11y.on_weapon_fired(1, global_position + Vector3(0, 1.4, 0), false)
 		Models.play_move(_anim, true, true)
 		move_and_slide()
 		return

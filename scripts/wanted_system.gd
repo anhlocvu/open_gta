@@ -14,8 +14,11 @@ var _crime_cd := 0.0
 var just_ranked := 0
 
 
-func report(crime: String, witnessed: bool) -> int:
+func report(crime: String, witnessed: bool, crime_pos := Vector3.ZERO) -> int:
 	if _crime_cd > 0.0 and crime == last_crime:
+		if crime_pos != Vector3.ZERO and stars > 0:
+			last_seen = crime_pos
+			_search = maxf(_search, 14.0 + float(stars) * 4.0)
 		return 0
 	var add := 0.0
 	match crime:
@@ -63,6 +66,9 @@ func report(crime: String, witnessed: bool) -> int:
 	last_crime = crime
 	_crime_cd = 0.65
 	_decay = 0.0
+	if stars > 0 and crime_pos != Vector3.ZERO:
+		last_seen = crime_pos
+		_search = maxf(_search, 14.0 + float(stars) * 4.0)
 	just_ranked = stars - before
 	return just_ranked
 
@@ -109,7 +115,7 @@ func searching() -> bool:
 func cop_count() -> int:
 	if stars <= 0:
 		return 2
-	return mini(2 + stars, 5)
+	return mini(2 + stars, 6)
 
 
 func label() -> String:

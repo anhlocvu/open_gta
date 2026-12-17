@@ -112,7 +112,29 @@ static func engine_pitch(speed: float, cap: float) -> float:
 	return lerpf(0.74, 1.48, pow(amount, 0.85))
 
 
+static func load_genny_wav(path: String, loop := false) -> AudioStreamWAV:
+	if ResourceLoader.exists(path):
+		var res := ResourceLoader.load(path)
+		if res is AudioStreamWAV:
+			var wav := res as AudioStreamWAV
+			if loop:
+				wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+				wav.loop_begin = 0
+				if wav.format == AudioStreamWAV.FORMAT_16_BITS and not wav.data.is_empty():
+					var channels := 2 if wav.stereo else 1
+					wav.loop_end = int(wav.data.size() / (2 * channels))
+				elif wav.get_length() > 0.0 and wav.mix_rate > 0:
+					wav.loop_end = int(round(wav.get_length() * float(wav.mix_rate)))
+			else:
+				wav.loop_mode = AudioStreamWAV.LOOP_DISABLED
+			return wav
+	return null
+
+
 static func make_footstep(side: int) -> AudioStreamWAV:
+	var genny := load_genny_wav("res://audio/sfx/step_%d.wav" % posmod(side, 4), false)
+	if genny:
+		return genny
 	var count := int(RATE * 0.09)
 	var samples := PackedFloat32Array()
 	samples.resize(count)
@@ -127,6 +149,9 @@ static func make_footstep(side: int) -> AudioStreamWAV:
 
 
 static func make_engine() -> AudioStreamWAV:
+	var genny := load_genny_wav("res://audio/vehicles/player_engine_loop.wav", true)
+	if genny:
+		return genny
 	var period := 525
 	var cycles := 12
 	var total := period * cycles
@@ -146,6 +171,9 @@ static func make_engine() -> AudioStreamWAV:
 
 
 static func make_stinger() -> AudioStreamWAV:
+	var genny := load_genny_wav("res://audio/ui/wanted_stinger.wav", false)
+	if genny:
+		return genny
 	var count := int(RATE * 0.62)
 	var samples := PackedFloat32Array()
 	samples.resize(count)

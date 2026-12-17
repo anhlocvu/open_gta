@@ -24,6 +24,16 @@ var bar_pos := Vector3(80, 0.15, 80)
 var dealership_pos := Vector3(75, 0.15, -92)
 var dealership_spawn_pos := Vector3(75, 0.35, -76)
 var base_pos := Vector3(-80, 0.15, 280)
+var pier_pos := Vector3(0, 0.45, -280)
+var park_pos := Vector3(-25, 0.15, -19)
+var landmark_pos := Vector3(25, 0.15, 29.8)
+var airfield_pos := Vector3(-80, 0.15, 292)
+var pho_pos := Vector3(25, 0.15, 67.8)
+var cafe_pos := Vector3(-75, 0.15, -8.2)
+var market_pos := Vector3(-125, 0.15, -84.2)
+var pagoda_pos := Vector3(175, 0.15, -46.2)
+var petrol_pos := Vector3(-125, 0.15, 65.5)
+var mart_pos := Vector3(125, 0.15, 29.8)
 var aircraft_spawns: Array[Dictionary] = []
 var military_spawns: Array[Dictionary] = []
 var crate_spawns: Array[Vector3] = []
@@ -44,6 +54,7 @@ var quality := GraphicsProfile.Quality.LOW
 
 var _garage: Area3D
 var _spray: Area3D
+var _petrol: Area3D
 var _water: MeshInstance3D
 var _facades: Dictionary = {}
 var _mat_cache: Dictionary = {}
@@ -72,6 +83,7 @@ func build() -> void:
 	_garage_zone()
 	_civic_zones()
 	_shops()
+	_vietnam_venues()
 	_army_base()
 	_markers()
 	_flush_box_batches()
@@ -131,6 +143,53 @@ func near_dealership(pos: Vector3) -> bool:
 	return pos.distance_to(dealership_pos) < 6.0
 
 
+func near_pho(pos: Vector3) -> bool:
+	return pos.distance_to(pho_pos) < 5.0
+
+
+func near_cafe(pos: Vector3) -> bool:
+	return pos.distance_to(cafe_pos) < 5.0
+
+
+func near_market(pos: Vector3) -> bool:
+	return pos.distance_to(market_pos) < 5.8
+
+
+func near_pagoda(pos: Vector3) -> bool:
+	return pos.distance_to(pagoda_pos) < 5.8
+
+
+func near_mart(pos: Vector3) -> bool:
+	return pos.distance_to(mart_pos) < 5.0
+
+
+func petrol_contains(node: Node3D) -> bool:
+	return _area_has(_petrol, node)
+
+
+func places_data() -> Array[Dictionary]:
+	return [
+		{"id": "place:gun_shop", "label": "Gun Shop", "position": gun_shop_pos, "color": Color("c45a2a"), "zone_id": "gun_shop"},
+		{"id": "place:bar", "label": "Bar", "position": bar_pos, "color": Color("f0a030"), "zone_id": "bar"},
+		{"id": "place:spray", "label": "Pay and Spray", "position": spray_pos, "color": Color("3aa0ff"), "zone_id": "spray"},
+		{"id": "place:garage", "label": "Drop Warehouse", "position": garage_pos, "color": Color("e8c84a"), "zone_id": "garage"},
+		{"id": "place:hospital", "label": "Hospital", "position": hospital_pos, "color": Color("3dcc6a"), "zone_id": "hospital"},
+		{"id": "place:station", "label": "Police Station", "position": station_pos, "color": Color("4a66ff"), "zone_id": "station"},
+		{"id": "place:base", "label": "Army Base", "position": base_pos, "color": Color("6dff88"), "zone_id": "army_base"},
+		{"id": "place:dealership", "label": "Vehicle Dealership", "position": dealership_pos, "color": Color("48d8ff"), "zone_id": "dealership"},
+		{"id": "place:pier", "label": "Harbor Pier", "position": pier_pos, "color": Color("4ecdc4"), "zone_id": "pier"},
+		{"id": "place:park", "label": "Central Park", "position": park_pos, "color": Color("72d658"), "zone_id": "park"},
+		{"id": "place:landmark", "label": "Saigon Landmark", "position": landmark_pos, "color": Color("ff9f43"), "zone_id": "landmark"},
+		{"id": "place:airfield", "label": "Army Airfield", "position": airfield_pos, "color": Color("a3e635"), "zone_id": "army_base"},
+		{"id": "place:pho", "label": "Pho Saigon", "position": pho_pos, "color": Color("f56565"), "zone_id": "pho"},
+		{"id": "place:cafe", "label": "Street Cafe", "position": cafe_pos, "color": Color("d97706"), "zone_id": "cafe"},
+		{"id": "place:market", "label": "Ben Thanh Market", "position": market_pos, "color": Color("facc15"), "zone_id": "market"},
+		{"id": "place:pagoda", "label": "Jade Pagoda", "position": pagoda_pos, "color": Color("34d399"), "zone_id": "pagoda"},
+		{"id": "place:petrol", "label": "Petrol Station", "position": petrol_pos, "color": Color("fb7185"), "zone_id": "petrol"},
+		{"id": "place:mart", "label": "Corner Mart", "position": mart_pos, "color": Color("38bdf8"), "zone_id": "mart"},
+	]
+
+
 func on_base(pos: Vector3) -> bool:
 	return absf(pos.x - base_pos.x) < 40.0 and absf(pos.z - base_pos.z) < 34.0
 
@@ -180,6 +239,16 @@ func _grid() -> void:
 	dealership_pos = Vector3((ave_xs[6] + ave_xs[7]) * 0.5, 0.15, (st_zs[4] + st_zs[5]) * 0.5 + 3.0)
 	dealership_spawn_pos = Vector3((ave_xs[6] + ave_xs[7]) * 0.5, 0.35, st_zs[5])
 	base_pos = Vector3((ave_xs[2] + ave_xs[3]) * 0.5, 0.15, st_zs[ST_N - 1] + 38.0)
+	pier_pos = Vector3(0.0, 0.45, st_zs[0] - 14.0)
+	park_pos = Vector3((ave_xs[4] + ave_xs[5]) * 0.5, 0.15, (st_zs[6] + st_zs[7]) * 0.5)
+	landmark_pos = Vector3((ave_xs[5] + ave_xs[6]) * 0.5, 0.15, st_zs[9] - 8.2)
+	airfield_pos = base_pos + Vector3(0.0, 0.0, 12.0)
+	pho_pos = Vector3((ave_xs[5] + ave_xs[6]) * 0.5, 0.15, st_zs[10] - 8.2)
+	cafe_pos = Vector3((ave_xs[3] + ave_xs[4]) * 0.5, 0.15, st_zs[7] - 8.2)
+	market_pos = Vector3((ave_xs[2] + ave_xs[3]) * 0.5, 0.15, st_zs[5] - 8.2)
+	pagoda_pos = Vector3((ave_xs[8] + ave_xs[9]) * 0.5, 0.15, st_zs[6] - 8.2)
+	petrol_pos = Vector3((ave_xs[2] + ave_xs[3]) * 0.5, 0.15, st_zs[10] - 10.5)
+	mart_pos = Vector3((ave_xs[7] + ave_xs[8]) * 0.5, 0.15, st_zs[9] - 8.2)
 	_build_nav_zones()
 
 
@@ -257,7 +326,7 @@ func _buildings() -> void:
 				continue
 			_city_block(i, j)
 	_landmark(Vector3((ave_xs[5] + ave_xs[6]) * 0.5, 0, (st_zs[8] + st_zs[9]) * 0.5), 142.0, "office")
-	_landmark(Vector3((ave_xs[4] + ave_xs[5]) * 0.5, 0, (st_zs[6] + st_zs[7]) * 0.5), 118.0, "concrete")
+	_landmark(Vector3((ave_xs[4] + ave_xs[5]) * 0.5, 0, (st_zs[5] + st_zs[6]) * 0.5), 118.0, "concrete")
 	_landmark(Vector3((ave_xs[6] + ave_xs[7]) * 0.5, 0, (st_zs[5] + st_zs[6]) * 0.5), 126.0, "office")
 	_neon_sign(Vector3(garage_pos.x, 7.2, garage_pos.z - 5.8), "DROP")
 
@@ -267,7 +336,7 @@ func _is_park(i: int, j: int) -> bool:
 
 
 func _is_civic_block(i: int, j: int) -> bool:
-	return (i == 4 and j == 1) or (i == 8 and j == 12) or (i == 9 and j == 8) or (i == 1 and j == 7) or (i == 7 and j == 3) or (i == 3 and j == 10) or (i == 6 and j == 4)
+	return (i == 4 and j == 1) or (i == 8 and j == 12) or (i == 9 and j == 8) or (i == 1 and j == 7) or (i == 7 and j == 3) or (i == 3 and j == 10) or (i == 6 and j == 4) or (i == 5 and j == 9) or (i == 3 and j == 6) or (i == 2 and j == 4) or (i == 8 and j == 5) or (i == 2 and j == 9) or (i == 7 and j == 8)
 
 
 func _park_block(i: int, j: int) -> void:
@@ -275,9 +344,16 @@ func _park_block(i: int, j: int) -> void:
 	var cz := (st_zs[j] + st_zs[j + 1]) * 0.5
 	var grass := Palette.surfaced("grass", Color.WHITE, 0.0, 0.88, 0.14)
 	_mesh_box(Vector3(cx, 0.06, cz), Vector3(AVE_STEP - 20.0, 0.08, ST_STEP - 18.0), grass)
+	if i == 4 and j == 6:
+		# Tao Dan Park central stone plaza & lotus fountain (trees pushed outward so park_pos stays open)
+		_mesh_box(Vector3(cx, 0.09, cz), Vector3(8.0, 0.06, 8.0), _surfaced_mat("sidewalk", Color("e4dfd5"), 0.0, 0.72, 0.25))
+		_mesh_box(Vector3(cx, 0.35, cz - 3.6), Vector3(2.4, 0.45, 0.6), _simple_mat(Color("b8b4ac"), 0.05, 0.75))
+		_mesh_box(Vector3(cx, 0.35, cz + 3.6), Vector3(2.4, 0.45, 0.6), _simple_mat(Color("b8b4ac"), 0.05, 0.75))
 	for n in 5:
 		var ox := (_h01(i, j, 20 + n) - 0.5) * 14.0
 		var oz := (_h01(i, j, 40 + n) - 0.5) * 8.0
+		if i == 4 and j == 6 and absf(ox) < 4.5 and absf(oz) < 4.5:
+			ox = 8.5 if ox >= 0.0 else -8.5
 		_tree(Vector3(cx + ox, 0, cz + oz))
 
 
@@ -301,19 +377,21 @@ func _block_style(i: int, j: int) -> String:
 	if j <= 2:
 		return "warehouse" if i % 2 == 0 else "concrete"
 	if i >= 4 and i <= 6 and j >= 5 and j <= 9:
-		return "office"
-	var pick := int(_h01(i, j, 3) * 5.0)
+		return "plaster_ochre" if (i + j) % 2 == 0 else "office"
+	var pick := int(_h01(i, j, 3) * 6.0)
 	match pick:
 		0:
-			return "brick"
+			return "plaster_ochre"
 		1:
-			return "brick_dark"
+			return "plaster_mint"
 		2:
-			return "concrete"
+			return "brick"
 		3:
+			return "brick_dark"
+		4:
 			return "plaster"
 		_:
-			return "office"
+			return "concrete"
 
 
 func _block_height(i: int, j: int) -> float:
@@ -330,7 +408,7 @@ func _block_height(i: int, j: int) -> float:
 
 func _landmark(pos: Vector3, height: float, style: String) -> void:
 	_building(pos, Vector3(14, height, 12), style, true)
-	_neon_sign(pos + Vector3(0, 18.0, 6.2), "NITE")
+	_neon_sign(pos + Vector3(0, 18.0, 6.2), "SAIGON")
 
 
 func _building(pos: Vector3, size: Vector3, style: String, is_drop := false) -> void:
@@ -344,12 +422,14 @@ func _building(pos: Vector3, size: Vector3, style: String, is_drop := false) -> 
 		_mesh_box(pos + Vector3(0, 1.45, size.z * 0.5 + 0.14), Vector3(size.x * 0.78, 2.5, 0.08), shop_glass)
 		var door := _simple_mat(Color("1a1614"), 0.35, 0.38)
 		_mesh_box(pos + Vector3(-size.x * 0.16, 1.15, size.z * 0.5 + 0.18), Vector3(1.2, 2.2, 0.1), door)
-		var awning := _surfaced_mat("metal", Color.WHITE, 0.2, 0.45, 0.8)
-		_mesh_box(pos + Vector3(0, 2.85, size.z * 0.5 + 0.55), Vector3(size.x * 0.7, 0.08, 1.1), awning)
-	var roof := _surfaced_mat("roof", Color.WHITE, 0.04, 0.68, 0.22)
+		var awning_col := Color("c43a2a") if style in ["plaster_ochre", "brick"] else (Color("246b5c") if style == "plaster_mint" else Color("d8dce0"))
+		var awning := _simple_mat(awning_col, 0.12, 0.52)
+		_mesh_box(pos + Vector3(0, 2.85, size.z * 0.5 + 0.55), Vector3(size.x * 0.74, 0.09, 1.15), awning)
+	var use_tile := style in ["plaster_ochre", "plaster_mint", "plaster"] and size.y < 42.0
+	var roof := _surfaced_mat("roof_tile" if use_tile else "roof", Color.WHITE, 0.04, 0.68, 0.22)
 	var cap := _surfaced_mat("concrete", Color("c8ccd0"), 0.05, 0.58, 0.28)
 	_mesh_box(pos + Vector3(0, size.y + 0.16, 0), Vector3(size.x + 0.5, 0.28, size.z + 0.5), cap)
-	_mesh_box(pos + Vector3(0, size.y + 0.34, 0), Vector3(size.x - 0.35, 0.16, size.z - 0.35), roof)
+	_mesh_box(pos + Vector3(0, size.y + 0.36, 0), Vector3(size.x - 0.3, 0.22 if use_tile else 0.16, size.z - 0.3), roof)
 	if size.y > 28.0:
 		var inset := 1.8
 		_static_box(pos + Vector3(0, size.y + 4.2, 0), Vector3(size.x - inset * 2.0, 8.2, size.z - inset * 2.0), facade)
@@ -579,6 +659,65 @@ func _shops() -> void:
 	_mesh_box(dealership_pos + Vector3(0, 0.08, 0.0), Vector3(6.5, 0.05, 4.5), dealer_pad)
 
 
+func _vietnam_venues() -> void:
+	var red_tile := _surfaced_mat("roof_tile", Color.WHITE, 0.04, 0.66, 0.22)
+	var ochre := _surfaced_mat("plaster_ochre", Color.WHITE, 0.02, 0.72, 0.18)
+	var plastic_blue := _simple_mat(Color("2268c8"), 0.05, 0.45)
+	var plastic_red := _simple_mat(Color("c83228"), 0.05, 0.45)
+
+	# 1. Pho Saigon (block 5,9) - building sits behind pho_pos (-Z)
+	_building(pho_pos + Vector3(0, 0, -11.5), Vector3(13.0, 9.5, 9.0), "plaster_ochre")
+	_neon_sign(pho_pos + Vector3(0, 5.4, -6.8), "PHO")
+	_mesh_box(pho_pos + Vector3(0, 0.08, 0), Vector3(5.8, 0.05, 4.0), Palette.mat(Color("241612"), 0.1, 0.48, Color("f56565"), 1.1))
+	for sx in [-3.8, 3.8]:
+		_mesh_box(pho_pos + Vector3(sx, 0.35, -3.2), Vector3(0.9, 0.55, 0.9), plastic_blue)
+		_mesh_box(pho_pos + Vector3(sx + 0.85, 0.22, -3.2), Vector3(0.4, 0.38, 0.4), plastic_red)
+
+	# 2. Street Cafe (block 3,6) - building sits behind cafe_pos (-Z)
+	_building(cafe_pos + Vector3(0, 0, -11.2), Vector3(11.5, 8.2, 8.5), "plaster_mint")
+	_neon_sign(cafe_pos + Vector3(0, 5.0, -6.8), "CAFE")
+	_mesh_box(cafe_pos + Vector3(0, 0.08, 0), Vector3(5.4, 0.05, 4.0), Palette.mat(Color("1c1610"), 0.1, 0.48, Color("d97706"), 1.1))
+	for sx in [-3.4, 3.4]:
+		_mesh_box(cafe_pos + Vector3(sx, 0.32, -3.2), Vector3(0.75, 0.48, 0.75), _surfaced_mat("wood", Color.WHITE, 0.0, 0.65, 0.6))
+		_mesh_box(cafe_pos + Vector3(sx, 2.35, -3.2), Vector3(1.9, 0.12, 1.9), plastic_blue)
+
+	# 3. Ben Thanh Market (block 2,4) - wide market hall with clock tower behind market_pos
+	var m_hall := market_pos + Vector3(0, 0, -13.5)
+	_static_box(m_hall + Vector3(0, 3.8, 0), Vector3(20.0, 7.6, 11.0), ochre)
+	_mesh_box(m_hall + Vector3(0, 7.9, 0), Vector3(21.2, 0.7, 12.2), red_tile)
+	_static_box(m_hall + Vector3(0, 10.2, 4.5), Vector3(3.6, 5.2, 2.4), ochre)
+	_mesh_box(m_hall + Vector3(0, 13.0, 4.5), Vector3(4.2, 0.45, 3.0), red_tile)
+	_neon_sign(m_hall + Vector3(0, 6.2, 5.7), "CHO")
+	_mesh_box(market_pos + Vector3(0, 0.08, 0), Vector3(7.0, 0.05, 4.5), Palette.mat(Color("261e10"), 0.1, 0.48, Color("facc15"), 1.1))
+
+	# 4. Jade Pagoda (block 8,5) - tiered temple roof & courtyard behind pagoda_pos
+	var p_hall := pagoda_pos + Vector3(0, 0, -14.0)
+	_static_box(p_hall + Vector3(0, 3.2, 0), Vector3(15.0, 6.4, 10.0), ochre)
+	_mesh_box(p_hall + Vector3(0, 6.7, 0), Vector3(16.8, 0.55, 11.6), red_tile)
+	_static_box(p_hall + Vector3(0, 8.6, 0), Vector3(9.6, 3.2, 6.8), ochre)
+	_mesh_box(p_hall + Vector3(0, 10.5, 0), Vector3(11.4, 0.55, 8.2), red_tile)
+	_static_box(pagoda_pos + Vector3(-5.2, 2.2, -5.0), Vector3(0.9, 4.4, 0.9), ochre)
+	_static_box(pagoda_pos + Vector3(5.2, 2.2, -5.0), Vector3(0.9, 4.4, 0.9), ochre)
+	_mesh_box(pagoda_pos + Vector3(0, 4.6, -5.0), Vector3(11.8, 0.65, 1.4), red_tile)
+	_mesh_box(pagoda_pos + Vector3(0, 0.08, 0), Vector3(6.6, 0.05, 4.5), Palette.mat(Color("10241c"), 0.1, 0.48, Color("34d399"), 1.2))
+	_neon_sign(pagoda_pos + Vector3(0, 4.8, -4.1), "CHUA")
+
+	# 5. Petrol Station (block 2,9) - drive-through canopy & fuel repair pad
+	_building(petrol_pos + Vector3(0, 0, -14.5), Vector3(11.0, 5.2, 6.0), "concrete")
+	_mesh_box(petrol_pos + Vector3(0, 5.4, 0), Vector3(16.0, 0.65, 11.0), plastic_red)
+	_static_box(petrol_pos + Vector3(-6.8, 2.6, 0), Vector3(0.65, 5.2, 0.65), _simple_mat(Color("e8c84a"), 0.2, 0.4))
+	_static_box(petrol_pos + Vector3(6.8, 2.6, 0), Vector3(0.65, 5.2, 0.65), _simple_mat(Color("e8c84a"), 0.2, 0.4))
+	_static_box(petrol_pos + Vector3(-4.4, 0.85, 0), Vector3(0.9, 1.7, 0.65), plastic_red)
+	_static_box(petrol_pos + Vector3(4.4, 0.85, 0), Vector3(0.9, 1.7, 0.65), plastic_red)
+	_petrol = _pad_zone(petrol_pos, Color("fb7185"), 7.6)
+	_neon_sign(petrol_pos + Vector3(0, 5.5, 5.6), "XANG")
+
+	# 6. Corner Mart (block 7,8) - 24h convenience store behind mart_pos
+	_building(mart_pos + Vector3(0, 0, -11.2), Vector3(11.5, 8.6, 8.5), "plaster")
+	_neon_sign(mart_pos + Vector3(0, 5.1, -6.8), "MART")
+	_mesh_box(mart_pos + Vector3(0, 0.08, 0), Vector3(5.6, 0.05, 4.0), Palette.mat(Color("101e2a"), 0.1, 0.48, Color("38bdf8"), 1.1))
+
+
 func _storefront(pos: Vector3, wall: Color, neon: Color, w: float, d: float) -> void:
 	var plaster := Palette.surfaced("plaster", Color.WHITE, 0.02, 0.7, 0.2)
 	var floor := Palette.surfaced("wood", Color.WHITE, 0.0, 0.72, 0.28)
@@ -655,10 +794,10 @@ func _markers() -> void:
 		for xi in [0, 3, 5, 8, AVE_N - 1]:
 			patrol.append(Vector3(ave_xs[xi], 0.15, st_zs[zi]))
 	cop_spawns = [
-		Vector3(ave_xs[9], 0.15, st_zs[8]),
-		Vector3(ave_xs[1], 0.15, st_zs[3]),
-		Vector3(ave_xs[5], 0.15, st_zs[12]),
-		Vector3(ave_xs[7], 0.15, st_zs[1]),
+		Vector3(ave_xs[9], 0.35, st_zs[8]),
+		Vector3(ave_xs[1], 0.35, st_zs[3]),
+		Vector3(ave_xs[5], 0.35, st_zs[12]),
+		Vector3(ave_xs[7], 0.35, st_zs[1]),
 	]
 	parked_spawns.clear()
 	for xi in AVE_N:

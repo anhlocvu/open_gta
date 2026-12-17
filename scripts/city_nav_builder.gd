@@ -122,6 +122,44 @@ static func build_nav_zones(city: City) -> Array[Dictionary]:
 		"enclosed": false,
 		"walk_only_entry": false,
 	})
+	var open_apron_venues := [
+		{"id": "landmark", "pos": city.landmark_pos, "bi": 5, "sj": 9},
+		{"id": "pho", "pos": city.pho_pos, "bi": 5, "sj": 10},
+		{"id": "cafe", "pos": city.cafe_pos, "bi": 3, "sj": 7},
+		{"id": "market", "pos": city.market_pos, "bi": 2, "sj": 5},
+		{"id": "pagoda", "pos": city.pagoda_pos, "bi": 8, "sj": 6},
+		{"id": "petrol", "pos": city.petrol_pos, "bi": 2, "sj": 10},
+		{"id": "mart", "pos": city.mart_pos, "bi": 7, "sj": 9},
+	]
+	for v in open_apron_venues:
+		var vpos: Vector3 = v["pos"]
+		var sj := int(v["sj"])
+		zones.append({
+			"id": str(v["id"]),
+			"bounds": Rect2(vpos.x - 5.0, vpos.z - 4.0, 10.0, 8.0),
+			"interior_pos": vpos,
+			"door_pos": Vector3(vpos.x, 0.15, vpos.z + 0.3),
+			"apron_pos": Vector3(vpos.x, 0.15, city.st_zs[sj] - 7.6),
+			"street_pos": Vector3(vpos.x, 0.15, city.st_zs[sj]),
+			"drive_pos": vpos if str(v["id"]) == "petrol" else Vector3(vpos.x, 0.35, city.st_zs[sj]),
+			"block_i": int(v["bi"]),
+			"south_st_j": sj,
+			"enclosed": false,
+			"walk_only_entry": str(v["id"]) != "petrol",
+		})
+	zones.append({
+		"id": "pier",
+		"bounds": Rect2(city.pier_pos.x - 14.0, city.pier_pos.z - 5.0, 28.0, 10.0),
+		"interior_pos": city.pier_pos,
+		"door_pos": Vector3(city.pier_pos.x, 0.25, city.st_zs[0] - 8.5),
+		"apron_pos": Vector3(city.pier_pos.x, 0.15, city.st_zs[0] - 5.0),
+		"street_pos": Vector3(city.pier_pos.x, 0.15, city.st_zs[0]),
+		"drive_pos": Vector3(city.pier_pos.x, 0.35, city.st_zs[0]),
+		"block_i": 4,
+		"south_st_j": 0,
+		"enclosed": false,
+		"walk_only_entry": true,
+	})
 	return zones
 
 

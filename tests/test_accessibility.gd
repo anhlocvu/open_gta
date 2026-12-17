@@ -233,7 +233,7 @@ func run() -> void:
 	var ow_vehicles := a11y.radar.collect_targets(ow, ow.player.global_position, A11yRadar.Category.VEHICLES)
 	var ow_assets_empty := a11y.radar.collect_targets(ow, ow.player.global_position, A11yRadar.Category.ASSETS)
 	var ow_loot_before := a11y.radar.collect_targets(ow, ow.player.global_position, A11yRadar.Category.LOOT)
-	var places_only_landmarks := ow_places.size() == 8
+	var places_only_landmarks := ow_places.size() == 18
 	for item in ow_places:
 		if not str(item.id).begins_with("place:"):
 			places_only_landmarks = false
@@ -241,7 +241,7 @@ func run() -> void:
 	for item in ow_vehicles:
 		if str(item.id).begins_with("place:"):
 			vehicles_only = false
-	check(places_only_landmarks, "Places filter enumerates all 8 map landmarks only (no vehicles)")
+	check(places_only_landmarks, "Places filter enumerates all 18 map landmarks only (no vehicles)")
 	check(vehicles_only, "Vehicles filter enumerates vehicles/aircraft only (no places)")
 	check(ow_assets_empty.is_empty(), "My Assets filter is empty before owning or hijacking vehicles")
 	check(ow_loot_before.size() > 0, "Open World radar enumerates live world_pickups")
@@ -325,6 +325,7 @@ func run() -> void:
 		check(not a11y.nav.autowalk_active and ow.coupe.a11y_drive_override == Vector2.ZERO, "Manual driving input cancels Auto-Drive")
 		ow.coupe.speed = 0.0
 		ow._exit_vehicle()
+		ow.heat.clear()
 		await frames(2)
 
 	# 5. Resilient Auto-Walk around a blocking wall (never aborts early with Path blocked)
@@ -477,6 +478,7 @@ func run() -> void:
 		ow.coupe.rotation.y = -PI * 0.5
 		ow.coupe.force_update_transform()
 		ow._enter_vehicle(ow.coupe)
+		ow.heat.clear()
 		await frames(2)
 		a11y.radar.locked_target_id = "place:spray"
 		a11y.nav.target_label = "Pay and Spray"
@@ -492,6 +494,7 @@ func run() -> void:
 		a11y.nav.stop_autowalk(ow.player, "", ow.coupe)
 		ow.coupe.speed = 0.0
 		ow._exit_vehicle()
+		ow.heat.clear()
 		await frames(2)
 
 		# 8b. Auto-Walk inside Vehicle Dealership escapes through doorway to car parked behind building
@@ -583,6 +586,7 @@ func run() -> void:
 		ow.coupe.rotation.y = 0.0
 		ow.coupe.force_update_transform()
 		ow._enter_vehicle(ow.coupe)
+		ow.heat.clear()
 		await frames(2)
 		a11y.radar.locked_target_id = "place:dealership"
 		a11y.nav.target_label = "Vehicle Dealership"
@@ -597,6 +601,7 @@ func run() -> void:
 		a11y.nav.stop_autowalk(ow.player, "", ow.coupe)
 		ow.coupe.speed = 0.0
 		ow._exit_vehicle()
+		ow.heat.clear()
 		await frames(2)
 
 		# 8f. Net-progress anti-circle loop detector triggers recovery even while moving
@@ -626,12 +631,16 @@ func run() -> void:
 		check(not detoured_to_gate and bh_pts.size() >= 2, "Army Base to Hangar walk path routes internally without backtracking to outer gate")
 
 		# 8h. Auto-Walk does not falsely arrive through a solid storefront wall
-		ow.coupe.global_position = Vector3(ow.city.dealership_pos.x - 9.2, 0.35, ow.city.dealership_pos.z - 4.5)
+		ow.heat.clear()
+		if ow.phase in [ow.Phase.BUSTED, ow.Phase.WASTED]:
+			ow._respawn()
+		ow.coupe.global_position = Vector3(ow.city.dealership_pos.x - 7.6, 0.35, ow.city.dealership_pos.z - 4.5)
 		ow.coupe.speed = 0.0
 		ow.coupe.force_update_transform()
-		ow.player.global_position = Vector3(ow.city.dealership_pos.x - 7.3, 0.15, ow.city.dealership_pos.z - 4.5)
+		ow.player.global_position = Vector3(ow.city.dealership_pos.x - 5.6, 0.15, ow.city.dealership_pos.z - 4.5)
 		ow.player.velocity = Vector3.ZERO
 		await frames(1)
+		a11y.radar.locked_target_id = ""
 		a11y.nav.target_label = ow.coupe.display_name
 		a11y.nav.target_position = ow.coupe.global_position
 		a11y.nav.start_autowalk()

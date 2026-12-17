@@ -1,0 +1,107 @@
+{
+  "out_dir": "audio/sfx",
+  "sr": 22050,
+  "sounds": [
+    {
+      "out": "shot_player_0.wav",
+      "layers": [
+        {"type": "sfx", "kind": "gunshot", "params": {"kind": "pistol", "dist": 0.0, "seed": 101}}
+      ],
+      "fx": [{"type": "reverb", "mix": 0.12, "size": 0.35}, {"type": "mono"}],
+      "normalize": -1.5
+    },
+    {
+      "out": "shot_player_1.wav",
+      "layers": [
+        {"type": "sfx", "kind": "gunshot", "params": {"kind": "rifle", "dist": 0.0, "seed": 202}}
+      ],
+      "fx": [{"type": "reverb", "mix": 0.14, "size": 0.38}, {"type": "mono"}],
+      "normalize": -1.5
+    },
+    {
+      "out": "shot_enemy.wav",
+      "layers": [
+        {"type": "sfx", "kind": "gunshot", "params": {"kind": "rifle", "dist": 0.35, "seed": 303}}
+      ],
+      "fx": [{"type": "reverb", "mix": 0.18, "size": 0.45}, {"type": "mono"}],
+      "normalize": -2.0
+    },
+    {
+      "out": "shot_ally.wav",
+      "layers": [
+        {"type": "sfx", "kind": "gunshot", "params": {"kind": "pistol", "dist": 0.25, "seed": 404}}
+      ],
+      "fx": [{"type": "reverb", "mix": 0.15, "size": 0.4}, {"type": "mono"}],
+      "normalize": -2.5
+    },
+    {
+      "out": "reload_start.wav",
+      "layers": [
+        {"type": "sfx", "kind": "reload", "params": {"action": "mag", "seed": 12}}
+      ],
+      "fx": [{"type": "mono"}],
+      "normalize": -3.0
+    },
+    {
+      "out": "reload_done.wav",
+      "layers": [
+        {"type": "sfx", "kind": "reload", "params": {"action": "rack", "seed": 28}}
+      ],
+      "fx": [{"type": "mono"}],
+      "normalize": -2.5
+    },
+    {
+      "out": "empty.wav",
+      "layers": [
+        {"type": "sfx", "kind": "switch", "params": {"state": "off", "seed": 9}},
+        {"type": "sfx", "kind": "click", "params": {"tone": 2400}, "gain": 0.45}
+      ],
+      "fx": [{"type": "mono"}],
+      "normalize": -4.0
+    },
+    {
+      "out": "bullet_impact.wav",
+      "layers": [
+        {"type": "sfx", "kind": "ricochet", "params": {"dur": 0.32, "seed": 17}, "gain": 0.7},
+        {"type": "sfx", "kind": "hit", "params": {"dur": 0.12, "tone": 340, "crunch": 0.75}, "gain": 0.75}
+      ],
+      "fx": [{"type": "mono"}],
+      "normalize": -2.5
+    },
+    {
+      "out": "explosion.wav",
+      "layers": [
+        {"type": "sfx", "kind": "explosion", "params": {"dur": 1.25, "boom": 1.0}},
+        {"type": "sfx", "kind": "glass_break", "params": {"size": 0.6, "seed": 31}, "at": 0.04, "gain": 0.45}
+      ],
+      "fx": [{"type": "reverb", "mix": 0.22, "size": 0.65}, {"type": "mono"}],
+      "normalize": -1.0
+    },
+    {
+      "out": "punch_swing.wav",
+      "layers": [
+        {"type": "sfx", "kind": "whoosh", "params": {"dur": 0.16, "low": 220, "high": 1400, "direction": "down"}}
+      ],
+      "fx": [{"type": "mono"}],
+      "normalize": -3.5
+    },
+    {
+      "out": "punch_hit.wav",
+      "layers": [
+        {"type": "sfx", "kind": "punch", "params": {"dur": 0.18}},
+        {"type": "sfx", "kind": "hit", "params": {"dur": 0.14, "tone": 140, "crunch": 0.65}, "gain": 0.6}
+      ],
+      "fx": [{"type": "mono"}],
+      "normalize": -1.5
+    },
+    {
+      "out": "metal_hit.wav",
+      "layers": [
+        {"type": "sfx", "kind": "steel_ball", "params": {"surface": "metal", "force": 0.9, "seed": 41}},
+        {"type": "sfx", "kind": "hit", "params": {"dur": 0.14, "tone": 260, "crunch": 0.6}, "gain": 0.55}
+      ],
+      "fx": [{"type": "mono"}],
+      "normalize": -2.0
+    }
+  ]
+}
