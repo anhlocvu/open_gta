@@ -66,12 +66,22 @@
     {
       "out": "car_crash.wav",
       "layers": [
-        {"type": "sfx", "kind": "explosion", "params": {"dur": 0.42, "boom": 0.85}, "gain": 0.8},
+        {"type": "sfx", "kind": "hit", "params": {"dur": 0.16, "tone": 105, "crunch": 0.85}, "gain": 0.85},
         {"type": "sfx", "kind": "glass_break", "params": {"size": 0.45, "seed": 14}, "at": 0.02, "gain": 0.65},
-        {"type": "sfx", "kind": "steel_ball", "params": {"surface": "metal", "force": 1.0, "seed": 9}, "gain": 0.7}
+        {"type": "sfx", "kind": "steel_ball", "params": {"surface": "metal", "force": 1.0, "seed": 9}, "gain": 0.8}
       ],
-      "fx": [{"type": "reverb", "mix": 0.16, "size": 0.45}, {"type": "mono"}],
-      "normalize": -1.5
+      "fx": [{"type": "lowpass", "cutoff": 3200}, {"type": "reverb", "mix": 0.12, "size": 0.35}, {"type": "mono"}],
+      "normalize": -2.0
+    },
+    {
+      "out": "vehicle_fire_loop.wav",
+      "duration": 3.6,
+      "loop": 0.3,
+      "layers": [
+        {"type": "sfx", "kind": "fire", "params": {"dur": 4.0, "crackle": 0.72, "seed": 23}, "gain": 0.95}
+      ],
+      "fx": [{"type": "lowpass", "cutoff": 3200}, {"type": "mono"}],
+      "normalize": -2.5
     },
     {
       "out": "horn.wav",

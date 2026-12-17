@@ -8,6 +8,7 @@ const POOL_UI_SIZE := 6
 const POOL_PED_SIZE := 8
 const POOL_TRAFFIC_SIZE := 6
 const POOL_SIREN_SIZE := 3
+const POOL_FIRE_SIZE := 4
 
 static var _wav_cache: Dictionary = {}
 
@@ -22,7 +23,10 @@ var _traffic_slot_ids: Array[int] = []
 var _traffic_target_pitches: Array[float] = []
 var _pool_siren_3d: Array[AudioStreamPlayer3D] = []
 var _siren_slot_ids: Array[int] = []
+var _pool_fire_3d: Array[AudioStreamPlayer3D] = []
+var _fire_slot_ids: Array[int] = []
 var _aircraft_player: AudioStreamPlayer
+var _death_player: AudioStreamPlayer
 var _ambience_players: Array[AudioStreamPlayer3D] = []
 var _ambience_ready := false
 var _loops_active := false
@@ -70,6 +74,8 @@ var _wav_sonar: AudioStreamWAV
 var _wav_explosion: AudioStreamWAV
 var _wav_metal_hit: AudioStreamWAV
 var _wav_fire_alarm: AudioStreamWAV
+var _wav_vehicle_fire: AudioStreamWAV
+var _wav_death_cinematic: AudioStreamWAV
 var _wav_market: AudioStreamWAV
 var _wav_pagoda: AudioStreamWAV
 var _wav_park: AudioStreamWAV
@@ -105,10 +111,20 @@ func _ready() -> void:
 		s.stream = _wav_siren
 		_pool_siren_3d.append(s)
 		_siren_slot_ids.append(0)
+	for i in POOL_FIRE_SIZE:
+		var f := _make_3d_player("SFX", 11.0, 88.0, false)
+		f.stream = _wav_vehicle_fire
+		_pool_fire_3d.append(f)
+		_fire_slot_ids.append(0)
 	_aircraft_player = AudioStreamPlayer.new()
 	_aircraft_player.bus = _bus_or_master("Vehicles")
 	_aircraft_player.stream = _wav_aircraft_engine
 	add_child(_aircraft_player)
+	_death_player = AudioStreamPlayer.new()
+	_death_player.bus = "Master"
+	_death_player.stream = _wav_death_cinematic
+	_death_player.volume_db = -1.5
+	add_child(_death_player)
 
 
 func _make_3d_player(bus_name: String, unit_sz: float, max_dist: float, doppler: bool) -> AudioStreamPlayer3D:
@@ -261,12 +277,72 @@ func play_vehicle_hit(pos: Vector3, melee := false) -> void:
 	_play_3d(_wav_metal_hit, pos, -2.5 if melee else -6.0, randf_range(0.9, 1.12), 8.0, "SFX")
 
 
-func play_vehicle_fire(pos: Vector3) -> void:
-	_play_3d(_wav_fire_alarm, pos, -2.0, 1.0, 12.0, "SFX")
+func play_vehicle_fire(pos: Vector3, vehicle: Node3D = null) -> void:
+	if vehicle == null or not is_instance_valid(vehicle) or _pool_fire_3d.is_empty():
+		_play_3d(_wav_vehicle_fire, pos, -2.5, 1.0, 11.0, "SFX")
+		return
+	var vid := vehicle.get_instance_id()
+	var idx := _fire_slot_ids.find(vid)
+	if idx < 0:
+		idx = _fire_slot_ids.find(0)
+	if idx < 0:
+		idx = 0
+	var p := _pool_fire_3d[idx]
+	_fire_slot_ids[idx] = vid
+	p.global_position = pos + Vector3(0.0, 0.9, 0.0)
+	p.stream = _wav_vehicle_fire
+	p.volume_db = -2.5
+	p.pitch_scale = randf_range(0.96, 1.04)
+	if not p.playing:
+		p.play()
+
+
+func stop_vehicle_fire(vehicle: Node3D) -> void:
+	if vehicle == null or not is_instance_valid(vehicle):
+		return
+	var idx := _fire_slot_ids.find(vehicle.get_instance_id())
+	if idx >= 0:
+		if _pool_fire_3d[idx].playing:
+			_pool_fire_3d[idx].stop()
+		_fire_slot_ids[idx] = 0
+
+
+func is_vehicle_fire_active(vehicle: Node3D) -> bool:
+	if vehicle == null or not is_instance_valid(vehicle):
+		return false
+	return _fire_slot_ids.find(vehicle.get_instance_id()) >= 0
 
 
 func play_explosion(pos: Vector3) -> void:
-	_play_3d(_wav_explosion, pos, 2.0, randf_range(0.92, 1.05), 24.0, "SFX")
+	if _pool_3d.is_empty():
+		return
+	var p := _pick_idle_3d(_pool_3d, true)
+	p.stop()
+	p.bus = _bus_or_master("SFX")
+	p.global_position = pos
+	p.unit_size = 28.0
+	p.max_distance = 180.0
+	p.stream = _wav_explosion
+	p.pitch_scale = randf_range(0.93, 1.04)
+	p.volume_db = 2.5
+	p.play()
+
+
+func play_death_cinematic() -> void:
+	if _death_player and _wav_death_cinematic:
+		_death_player.stop()
+		_death_player.stream = _wav_death_cinematic
+		_death_player.volume_db = -1.5
+		_death_player.play()
+
+
+static func set_world_audio_fade(level: float) -> void:
+	var clamped := clampf(level, 0.0, 1.0)
+	var db := 0.0 if clamped >= 0.999 else linear_to_db(maxf(clamped, 0.0001))
+	for bus_name in ["SFX", "Vehicles", "Ambience"]:
+		var idx := AudioServer.get_bus_index(bus_name)
+		if idx >= 0:
+			AudioServer.set_bus_volume_db(idx, db)
 
 
 func play_shop_cue() -> void:
@@ -341,6 +417,9 @@ func stop_world_loops() -> void:
 	for i in _pool_siren_3d.size():
 		if _pool_siren_3d[i].playing: _pool_siren_3d[i].stop()
 		_siren_slot_ids[i] = 0
+	for i in _pool_fire_3d.size():
+		if _pool_fire_3d[i].playing: _pool_fire_3d[i].stop()
+		_fire_slot_ids[i] = 0
 	if _aircraft_player and _aircraft_player.playing:
 		_aircraft_player.stop()
 	for p in _ambience_players:
@@ -367,6 +446,7 @@ func tick_world_audio(game: Node, origin: Vector3, delta: float) -> void:
 	else:
 		_update_active_slot_positions(_pool_traffic_3d, _traffic_slot_ids)
 		_update_active_slot_positions(_pool_siren_3d, _siren_slot_ids)
+	_tick_fire_slots()
 	_smooth_traffic_pitches(delta)
 	_tick_ped_audio(tree, origin, delta)
 
@@ -378,6 +458,26 @@ func _smooth_traffic_pitches(delta: float) -> void:
 			continue
 		var p := _pool_traffic_3d[i]
 		p.pitch_scale = move_toward(p.pitch_scale, _traffic_target_pitches[i], 0.45 * dt)
+
+
+func _tick_fire_slots() -> void:
+	for i in _pool_fire_3d.size():
+		var vid := _fire_slot_ids[i]
+		if vid == 0:
+			continue
+		var obj := instance_from_id(vid)
+		if obj is Node3D and is_instance_valid(obj):
+			var burning_flag: Variant = obj.get("burning")
+			if burning_flag is bool and not bool(burning_flag):
+				if _pool_fire_3d[i].playing:
+					_pool_fire_3d[i].stop()
+				_fire_slot_ids[i] = 0
+			else:
+				_pool_fire_3d[i].global_position = (obj as Node3D).global_position + Vector3(0.0, 0.9, 0.0)
+		else:
+			if _pool_fire_3d[i].playing:
+				_pool_fire_3d[i].stop()
+			_fire_slot_ids[i] = 0
 
 
 func _update_active_slot_positions(pool: Array[AudioStreamPlayer3D], slot_ids: Array[int]) -> void:
@@ -525,8 +625,10 @@ func _tick_siren_audio(game: Node, tree: SceneTree, origin: Vector3) -> void:
 		var cop := node as Vehicle
 		if cop == null or not is_instance_valid(cop) or cop.wrecked or cop.occupied:
 			continue
+		if cop.chase_target == null and absf(cop.speed) <= 2.0:
+			continue
 		var d_sq := origin.distance_squared_to(cop.global_position)
-		if d_sq <= 19600.0:
+		if d_sq <= 13225.0:
 			cop_list.append({"v": cop, "d_sq": d_sq})
 	cop_list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.d_sq) < float(b.d_sq))
 	var chosen: Array[Vehicle] = []
@@ -627,6 +729,8 @@ func _build_streams() -> void:
 		_wav_cache["explosion"] = _load_or_fallback("res://audio/sfx/explosion.wav", false, func() -> AudioStreamWAV: return _make_explosion())
 		_wav_cache["metal_hit"] = _load_or_fallback("res://audio/sfx/metal_hit.wav", false, func() -> AudioStreamWAV: return _make_metal_hit())
 		_wav_cache["fire_alarm"] = _load_or_fallback("res://audio/vehicles/fire_alarm.wav", false, func() -> AudioStreamWAV: return _make_tone_sweep(0.24, 520.0, 880.0, 0.55))
+		_wav_cache["vehicle_fire"] = _load_or_fallback("res://audio/vehicles/vehicle_fire_loop.wav", true, func() -> AudioStreamWAV: return _make_ocean_loop())
+		_wav_cache["death_cinematic"] = _load_or_fallback("res://audio/sfx/death_cinematic.wav", false, func() -> AudioStreamWAV: return _make_explosion())
 	_wav_shot_player = _wav_cache["shot_player"]
 	_wav_shots_player = [_wav_cache["shot_player"], _wav_cache["shot_player_1"]]
 	_wav_shot_enemy = _wav_cache["shot_enemy"]
@@ -670,6 +774,8 @@ func _build_streams() -> void:
 	_wav_explosion = _wav_cache["explosion"]
 	_wav_metal_hit = _wav_cache["metal_hit"]
 	_wav_fire_alarm = _wav_cache["fire_alarm"]
+	_wav_vehicle_fire = _wav_cache["vehicle_fire"]
+	_wav_death_cinematic = _wav_cache["death_cinematic"]
 
 
 static func _make_shot(dur: float, thump_hz: float, amp: float) -> AudioStreamWAV:

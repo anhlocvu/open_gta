@@ -402,6 +402,40 @@ Upgraded **Operation Chaos** (`GTA-mini`, Godot 4.7.2) across four integrated pi
   - Verified `export/windows/OperationChaos.exe --headless --quit-after 5` exits cleanly (`exit code 0`).
 - Note: Interactive gameplay feel, real audio hardware listening, and live Windows `NVDA.exe` speech output remain to be manually confirmed by the user.
 
+
+## Session: 2026-12-17 — Active Far-Range Police Pursuit, Vehicle Fire/Explosion VFX & Cinematic Death/Respawn Audio-Visual Fade
+
+### Summary
+Resolved far-range 1–2 star police pursuit dropouts and misleading distant crash/siren audio, upgraded vehicle burning & explosion VFX/SFX with pooled GPU particle systems and `genny` audio, and implemented a cinematic death-to-hospital-respawn sequence (`YOU DIED`) with synchronized audio-visual fading, governed by SpecKit (`specs/011-pursuit-explosion-death-fade/`) and ECC TDD.
+
+### Key Changes
+- **Far-Range Police Pursuit & Distant Audio Fix (`scripts/wanted_system.gd`, `scripts/game.gd`, `scripts/pedestrian.gd`, `scripts/vehicle.gd`, `scripts/accessibility/a11y_spatial_audio.gd`, `audio/batches/vehicles.json`)**:
+  - Added `WantedSystem.refresh_search()` and periodic sector dispatch updates in `Game._update_wanted()` so `1–2` star wanted levels sustain active pursuit (`cop.chase_target` stays active while `heat.stars > 0`) instead of dropping to `null` after 18–22s.
+  - Lowered `Game._update_cops()` nearby intact cruiser threshold (`165m -> 105m`) and redeploy distance (`175m -> 115m`), deployed `foot_cops` starting at `1` star on close cruiser intercept, added wall-avoidance steering + `wanted == 0` patrol reset in `Pedestrian.Mood.CHASE`, and kept searching cruisers moving smoothly near `last_seen_mark`.
+  - Scoped civilian panic fleeing (`_update_civilians()`) to `<= 70m` around the player, gated police sirens in `A11ySpatialAudio._tick_siren_audio()` to active/moving units (`<= 115m`), prevented AI wall-clipping self-destruction (`dmg_mult = 0.12`), guarded `on_vehicle_exploded()` against blaming locked/dead/distant players, and re-rendered `car_crash.wav` in `genny` without an explosion layer so distant traffic crashes never mimic gunfire.
+- **Vehicle Burning & Multi-Layer Explosion VFX/SFX (`scripts/shot_effects.gd`, `scripts/vehicle.gd`, `scripts/game.gd`, `scripts/accessibility/a11y_spatial_audio.gd`, `audio/batches/sfx_combat.json`, `audio/batches/vehicles.json`)**:
+  - Rendered `vehicle_fire_loop.wav` (loopable crackle/roar, PCM16) and upgraded multi-layer `explosion.wav` (`genny 0.2.0`), wired to pooled `AudioStreamPlayer3D` fire slots (`_pool_fire_3d`) and wide-range explosion playback (`unit_size = 28.0`, `max_distance = 180.0`).
+  - Upgraded `ShotEffects` with lazy-initialized fixed pools (`EXPLOSION_POOL = 4`, `FIRE_POOL = 6`, preserving `CAPACITY = 12` shot children on init): burning flame/smoke `GPUParticles3D` + flickering `OmniLight3D`, multi-layer explosion rigs (core flash, fireball, shockwave torus, `OmniLight3D`, spherical spark `GPUParticles3D`, rising smoke plume `GPUParticles3D`), post-blast wreck smoldering, and full cleanup on `Vehicle.repair()`.
+- **Cinematic Death, Synchronized Audio-Visual Fade & Respawn (`scripts/game.gd`, `scripts/hud.gd`, `scripts/player.gd`, `scripts/accessibility/a11y_gameplay_controller.gd`, `scripts/accessibility/a11y_spatial_audio.gd`)**:
+  - Rendered `death_cinematic.wav` (low-end cinema boom + fading breath/heartbeat) via `genny` played on `Master` at `Phase.WASTED`.
+  - Built a kill-safe `Tween` timeline in `Game._start_death_sequence()` with `GameHUD._death_overlay` / `_death_label`: slow 2.2s fade to black synchronized with `A11ySpatialAudio.set_world_audio_fade()` attenuating `SFX`, `Vehicles`, and `Ambience` buses logarithmically (`linear_to_db`, keeping `A11y` and NVDA audible while letting world loops fade down before stopping), `"YOU DIED"` fade-in/hold/fade-out, unseen hospital respawn (`_apply_hospital_respawn`), and 1.8s synchronized spawn scene & world audio bus fade-in (`-80 dB -> 0 dB`).
+  - Added player death collapse visual in `Player._physics_process()` and cleanup safety (`_cancel_death_sequence()`) on `_respawn()`, pause guard, `load_saved_game()`, `return_to_main_menu()`, and `_exit_tree()`.
+
+### Verified Checks (Post-Final-Edit, Headless)
+- `tests/test_accessibility.gd`: 94 checks, 0 failures
+- `tests/test_accessibility_speech.gd`: 20 checks, 0 failures
+- `tests/test_combat.gd`: 44 checks, 0 failures
+- `tests/test_cover.gd`: 10 checks, 0 failures
+- `tests/test_dealership_and_dev.gd`: 21 checks, 0 failures
+- `tests/test_death_and_explosion.gd`: 29 checks, 0 failures
+- `tests/test_game_integration.gd`: 18 checks, 0 failures
+- `tests/test_harbor_feel.gd`: 13 checks, 0 failures
+- `tests/test_police_pursuit.gd`: 13 checks, 0 failures
+- `tests/test_save_and_audio.gd`: 63 checks, 0 failures
+- `tests/test_stage_one.gd`: 24 checks, 0 failures
+- `tests/test_vietnam_city_and_audio.gd`: 36 checks, 0 failures
+- Total headless verified: **385 checks, 0 failures**.
+
 <!-- graft:start -->
 ## Graft — repo context graph
 

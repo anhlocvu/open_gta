@@ -117,9 +117,19 @@ func _physics_process(delta: float) -> void:
 	if in_vehicle or locked:
 		reset_combat()
 		movement_state = "Death" if health <= 0.0 else "Idle"
+		if _visual:
+			if health <= 0.0:
+				_visual.rotation.z = lerpf(_visual.rotation.z, 1.35, 1.0 - exp(-8.0 * delta))
+				_visual.position.y = lerpf(_visual.position.y, 0.25, 1.0 - exp(-8.0 * delta))
+			else:
+				_visual.rotation.z = 0.0
+				_visual.position.y = 0.0
 		velocity = Vector3.ZERO
 		locomotion.reset()
 		return
+	if _visual and (_visual.rotation.z != 0.0 or _visual.position.y != 0.0):
+		_visual.rotation.z = 0.0
+		_visual.position.y = 0.0
 	tick_combat(delta)
 	if vault_remaining > 0.0:
 		_tick_mantle(delta)

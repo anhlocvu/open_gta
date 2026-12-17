@@ -45,6 +45,11 @@ var _next_bought_veh_id := 0
 var _next_bought_air_id := 0
 var _foot_cop_cd := 0.0
 var _cop_dispatch_cd := 0.0
+var _dispatch_refresh_cd := 0.0
+var world_audio_fade := 1.0
+var _death_seq_tween: Tween
+var _death_seq_id := 0
+var _death_fade_done := false
 var _settings := ConfigFile.new()
 
 
@@ -69,6 +74,30 @@ func tracked_node() -> Node3D:
 
 func is_gameplay_active() -> bool:
 	return not paused and phase not in [Phase.TITLE, Phase.BUSTED, Phase.WASTED]
+
+
+func is_death_audio_fading() -> bool:
+	return not paused and phase == Phase.WASTED and not _death_fade_done and world_audio_fade > 0.005
+
+
+func _set_world_audio_fade(level: float) -> void:
+	world_audio_fade = clampf(level, 0.0, 1.0)
+	A11ySpatialAudio.set_world_audio_fade(world_audio_fade)
+
+
+func _cancel_death_sequence() -> void:
+	_death_seq_id += 1
+	if _death_seq_tween and _death_seq_tween.is_valid():
+		_death_seq_tween.kill()
+	_death_seq_tween = null
+	_death_fade_done = false
+	_set_world_audio_fade(1.0)
+	if hud and hud.has_method("reset_death_visuals"):
+		hud.reset_death_visuals()
+
+
+func _exit_tree() -> void:
+	_cancel_death_sequence()
 
 
 func objective_info() -> Dictionary:
@@ -450,6 +479,7 @@ func begin_saved() -> void:
 
 
 func return_to_main_menu() -> void:
+	_cancel_death_sequence()
 	set_paused(false, true)
 	if is_inside_tree():
 		get_tree().reload_current_scene()
@@ -894,6 +924,7 @@ func load_saved_game(path := SaveManager.DEFAULT_PATH) -> bool:
 	var data := SaveManager.load_data(path)
 	if data.is_empty():
 		return false
+	_cancel_death_sequence()
 	if phase == Phase.TITLE:
 		_enter_gameplay_from_title()
 	var ok := apply_saved_state(data)
@@ -950,7 +981,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			close_dealership()
 			get_viewport().set_input_as_handled()
 		return
-	if phase != Phase.TITLE and ((not paused and _action_pressed(event, &"return_menu")) or (event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_ESCAPE or event.physical_keycode == KEY_ESCAPE))):
+	if phase not in [Phase.TITLE, Phase.WASTED] and ((not paused and _action_pressed(event, &"return_menu")) or (event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_ESCAPE or event.physical_keycode == KEY_ESCAPE))):
 		toggle_pause()
 		get_viewport().set_input_as_handled()
 		return
@@ -964,7 +995,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE and get_viewport().gui_get_focus_owner() == null:
 			begin()
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R and phase in [Phase.BUSTED, Phase.WASTED]:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R and phase == Phase.BUSTED:
 		_respawn()
 		return
 	if player.locked or phase in [Phase.BUSTED, Phase.WASTED]:
@@ -1029,9 +1060,9 @@ func _process(delta: float) -> void:
 	if touch.consume_interact():
 		if phase == Phase.TITLE:
 			begin()
-		elif phase in [Phase.BUSTED, Phase.WASTED]:
+		elif phase == Phase.BUSTED:
 			_respawn()
-		else:
+		elif phase != Phase.WASTED:
 			_try_interact()
 	if touch.consume_punch():
 		_try_punch()
@@ -1487,8 +1518,10 @@ func on_vehicle_damage_stage(v: Vehicle, stage: int) -> void:
 func on_vehicle_burning(v: Vehicle) -> void:
 	if v == null or not is_instance_valid(v):
 		return
+	if shot_effects:
+		shot_effects.start_vehicle_fire(v)
 	if a11y and a11y.audio:
-		a11y.audio.play_vehicle_fire(v.global_position)
+		a11y.audio.play_vehicle_fire(v.global_position, v)
 	if v == active_vehicle:
 		_flash_banner("VEHICLE ON FIRE!", 1.5)
 		A11yUIHelper.say("Vehicle on fire, press E to get out!", true, 3, &"a11y_veh_fire", true)
@@ -1496,13 +1529,24 @@ func on_vehicle_burning(v: Vehicle) -> void:
 		A11yUIHelper.say("%s on fire!" % v.display_name, true, 2, &"a11y_veh_fire")
 
 
+func on_vehicle_repaired(v: Vehicle) -> void:
+	if v == null or not is_instance_valid(v):
+		return
+	if shot_effects:
+		shot_effects.stop_vehicle_fire(v)
+	if a11y and a11y.audio:
+		a11y.audio.stop_vehicle_fire(v)
+
+
 func on_vehicle_exploded(v: Vehicle) -> void:
 	if v == null or not is_instance_valid(v) or not is_inside_tree():
 		return
 	var blast_pos := v.global_position
 	if shot_effects:
+		shot_effects.switch_fire_to_smolder(v, 8.0)
 		shot_effects.emit_explosion(blast_pos + Vector3.UP * 0.8)
 	if a11y and a11y.audio:
+		a11y.audio.stop_vehicle_fire(v)
 		a11y.audio.play_explosion(blast_pos)
 	var player_dist := player.global_position.distance_to(blast_pos) if player else 999.0
 	if camera and player_dist <= 45.0:
@@ -1533,7 +1577,8 @@ func on_vehicle_exploded(v: Vehicle) -> void:
 		if d <= 8.5:
 			other.apply_damage(lerpf(80.0, 30.0, d / 8.5))
 	_scare_nearby(blast_pos)
-	_report("destroy_cop" if v.kind == Vehicle.Kind.COP else "vehicle_explosion", blast_pos)
+	if phase not in [Phase.TITLE, Phase.BUSTED, Phase.WASTED] and (player == null or not player.locked) and (v == active_vehicle or player_dist <= 55.0):
+		_report("destroy_cop" if v.kind == Vehicle.Kind.COP else "vehicle_explosion", blast_pos)
 	if player_dist <= 42.0:
 		A11yUIHelper.say("%s exploded!" % v.display_name, true, 3, &"a11y_veh_blast")
 
@@ -1595,11 +1640,25 @@ func _scare_nearby(pos: Vector3) -> void:
 
 func _update_wanted(delta: float) -> void:
 	var seen := _cops_can_see()
-	heat.tick(delta, seen, _tracked().global_position)
+	var tracked_pos := _tracked().global_position
+	heat.tick(delta, seen, tracked_pos)
+	if heat.stars > 0 and not seen:
+		_dispatch_refresh_cd = maxf(_dispatch_refresh_cd - delta, 0.0)
+		var moved_far := heat.last_seen == Vector3.ZERO or heat.last_seen.distance_to(tracked_pos) > 26.0
+		if _dispatch_refresh_cd <= 0.0 and (not heat.searching() or moved_far):
+			var dispatch_pos := tracked_pos
+			if roads and roads.grid_count > 0:
+				var ni := roads.nearest(tracked_pos)
+				if ni >= 0 and ni < roads.nodes.size():
+					dispatch_pos = Vector3(roads.nodes[ni].x, 0.15, roads.nodes[ni].z)
+			heat.refresh_search(dispatch_pos, 16.0 + float(heat.stars) * 4.0)
+			_dispatch_refresh_cd = 3.2
+	else:
+		_dispatch_refresh_cd = 0.0
 	if heat.stars != _last_wanted:
 		if heat.stars > _last_wanted:
 			hud.page("DISPATCH  ·  %s  ·  %d units" % [heat.label(), heat.cop_count()])
-			_scare_nearby(_tracked().global_position)
+			_scare_nearby(tracked_pos)
 		_last_wanted = heat.stars
 		if heat.stars == 0:
 			hud.set_crime("")
@@ -1689,7 +1748,7 @@ func _update_cops(delta := 0.016) -> void:
 		if cop.wrecked or cop.exploded or cop.occupied or not cop.has_driver:
 			continue
 		var d := cop.global_position.distance_to(me)
-		if d <= 165.0:
+		if d <= 105.0:
 			nearby_intact += 1
 		if d > farthest_d:
 			farthest_d = d
@@ -1699,12 +1758,12 @@ func _update_cops(delta := 0.016) -> void:
 		var spawned := _make_cop(spawn, cops.size())
 		spawned.rotation.y = A11yRadar.yaw_toward(spawn, me)
 		nearby_intact += 1
-	if heat.stars > 0 and nearby_intact < mini(need, 3) and (_cop_dispatch_cd <= 0.0 or nearby_intact == 0):
+	if heat.stars > 0 and nearby_intact < mini(need, 2) and (_cop_dispatch_cd <= 0.0 or nearby_intact == 0):
 		var backup_pos := _pick_cop_spawn_near(me)
 		if cops.size() < 6:
 			var backup := _make_cop(backup_pos, cops.size())
 			backup.rotation.y = A11yRadar.yaw_toward(backup_pos, me)
-		elif farthest_cop != null and farthest_d > 175.0:
+		elif farthest_cop != null and farthest_d > 115.0:
 			farthest_cop.global_position = backup_pos
 			farthest_cop.rotation.y = A11yRadar.yaw_toward(backup_pos, me)
 			farthest_cop.speed = 10.0
@@ -1724,12 +1783,12 @@ func _update_cops(delta := 0.016) -> void:
 		elif heat.in_sight:
 			cop.chase_target = target
 			cop.ai_max_speed = 62.0 + float(heat.stars) * 3.0
-		elif heat.searching():
+		else:
+			if last_seen_mark.global_position == Vector3.ZERO:
+				last_seen_mark.global_position = me
 			cop.chase_target = last_seen_mark
 			cop.ai_max_speed = 58.0 + float(heat.stars) * 2.5
-		else:
-			cop.chase_target = null
-		if heat.stars >= 2 and not player.in_vehicle and active_aircraft == null and _foot_cop_cd <= 0.0:
+		if heat.stars >= 1 and not player.in_vehicle and active_aircraft == null and _foot_cop_cd <= 0.0:
 			if cop.global_position.distance_to(player.global_position) < 14.5:
 				var near_officers := 0
 				for node in get_tree().get_nodes_in_group("foot_cops"):
@@ -1743,13 +1802,18 @@ func _update_cops(delta := 0.016) -> void:
 
 func _update_civilians() -> void:
 	var hot := heat.stars > 0
+	var origin := _tracked().global_position
 	for node in get_tree().get_nodes_in_group("vehicles"):
 		var v := node as Vehicle
 		if v == null or not is_ancestor_of(v) or v.occupied:
 			continue
-		if hot and v.kind == Vehicle.Kind.CIVILIAN and v.has_driver and not v.wrecked and not v.exploded:
-			v.fleeing = true
-			v.ai_enabled = true
+		if v.kind == Vehicle.Kind.CIVILIAN and v.has_driver and not v.wrecked and not v.exploded:
+			var d := v.global_position.distance_to(origin)
+			if hot and d <= 70.0:
+				v.fleeing = true
+				v.ai_enabled = true
+			elif not hot or d > 110.0:
+				v.fleeing = false
 
 
 func _tracked() -> Node3D:
@@ -1851,29 +1915,99 @@ func _set_down(p: Phase, banner: String) -> void:
 	camera.set_aircraft_mode(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_banner_seq += 1
-	hud.set_banner(banner)
 	_end_timer = 0.0
+	if p == Phase.WASTED:
+		hud.set_banner("")
+		_start_death_sequence()
+	else:
+		hud.set_banner(banner)
 
 
-func _respawn() -> void:
+func _start_death_sequence() -> void:
+	_cancel_death_sequence()
+	if not is_inside_tree() or hud == null:
+		return
+	var seq := _death_seq_id
+	if a11y and a11y.audio:
+		a11y.audio.play_death_cinematic()
+	_death_seq_tween = create_tween().bind_node(self)
+	_death_seq_tween.set_parallel(true)
+	_death_seq_tween.tween_method(hud.set_death_overlay_alpha, 0.0, 1.0, 2.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_death_seq_tween.tween_method(_set_world_audio_fade, 1.0, 0.0, 2.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_death_seq_tween.set_parallel(false)
+	_death_seq_tween.chain().tween_callback(func() -> void:
+		if not is_instance_valid(self) or _death_seq_id != seq:
+			return
+		_death_fade_done = true
+		_set_world_audio_fade(0.0)
+		A11yUIHelper.say("You died.", true, 3, &"a11y_death", true))
+	_death_seq_tween.tween_method(func(a: float) -> void:
+		if is_instance_valid(hud):
+			hud.set_death_label_alpha(a, "YOU DIED"), 0.0, 1.0, 0.95).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_death_seq_tween.tween_interval(1.2)
+	_death_seq_tween.tween_method(func(a: float) -> void:
+		if is_instance_valid(hud):
+			hud.set_death_label_alpha(a, "YOU DIED"), 1.0, 0.0, 0.95).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	_death_seq_tween.tween_callback(func() -> void:
+		if not is_instance_valid(self) or _death_seq_id != seq:
+			return
+		_apply_hospital_respawn(true))
+	_death_seq_tween.set_parallel(true)
+	_death_seq_tween.chain().tween_method(hud.set_death_overlay_alpha, 1.0, 0.0, 1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_death_seq_tween.tween_method(_set_world_audio_fade, 0.0, 1.0, 1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_death_seq_tween.set_parallel(false)
+	_death_seq_tween.chain().tween_callback(func() -> void:
+		if not is_instance_valid(self) or _death_seq_id != seq:
+			return
+		_death_fade_done = false
+		_set_world_audio_fade(1.0)
+		if is_instance_valid(hud):
+			hud.reset_death_visuals()
+		if is_instance_valid(player):
+			player.locked = paused
+		A11yUIHelper.say("Respawned at hospital. Health restored.", true, 2, &"a11y_respawn"))
+
+
+func _apply_hospital_respawn(keep_locked := false) -> void:
 	var fine := 250 if phase == Phase.BUSTED else 150
 	money = maxi(money - fine, 0)
-	heat.clear()
+	if heat:
+		heat.clear()
+	_last_wanted = 0
+	for cop in cops:
+		if is_instance_valid(cop):
+			cop.chase_target = null
+	if is_inside_tree():
+		for node in get_tree().get_nodes_in_group("foot_cops"):
+			var fc := node as Pedestrian
+			if fc and is_instance_valid(fc):
+				if fc.temp_pursuit:
+					fc.queue_free()
+				else:
+					fc.mood = Pedestrian.Mood.WALK
 	player.health = 100.0
 	player.stamina = 100.0
-	player.locked = false
+	player.velocity = Vector3.ZERO
+	player.locked = keep_locked
 	if phase == Phase.BUSTED:
 		player.global_position = city.station_pos + Vector3(0, 0.2, 2.0)
 	else:
 		player.global_position = city.hospital_pos + Vector3(0, 0.2, 2.0)
+	player.force_update_transform()
 	camera.follow = player
 	camera.set_vehicle_mode(false)
 	phase = Phase.FREE if _delivered else (Phase.DELIVER if _stolen else Phase.STEAL)
 	_banner_seq += 1
 	hud.set_banner("")
-	if not DisplayServer.is_touchscreen_available():
+	if not paused and not DisplayServer.is_touchscreen_available():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	hud.set_crime("")
+	_sync_hud()
+
+
+func _respawn() -> void:
+	_cancel_death_sequence()
+	_apply_hospital_respawn(false)
 	A11yUIHelper.say("Respawned. Health restored.", true, 2, &"a11y_respawn")
 
 
@@ -2025,8 +2159,8 @@ func _sync_hud() -> void:
 			touch.set_can_interact(true, "OUT")
 		Phase.WASTED:
 			hud.set_objective("Wasted  ·  hospital bill $150")
-			hud.set_prompt("R  ·  WAKE UP")
-			touch.set_can_interact(true, "UP")
+			hud.set_prompt("")
+			touch.set_can_interact(false, "")
 
 
 func _make_beacon() -> void:

@@ -333,7 +333,8 @@ func _physics_process(delta: float) -> void:
 			if abs(before) > 15.0:
 				_emit_vehicle_audio(&"crash", clampf(absf(before) / 50.0, 0.2, 1.0))
 			if abs(before) > 22.0:
-				apply_damage(absf(before) * (0.22 if occupied else 1.4))
+				var dmg_mult := 0.22 if occupied else (0.12 if ai_enabled else 1.4)
+				apply_damage(absf(before) * dmg_mult)
 				last_impact = absf(before)
 		elif occupied:
 			speed = maxf(speed, before * 0.97)
@@ -496,6 +497,9 @@ func _ai_drive(delta := 0.016) -> Vector2:
 	var throttle := 0.96 if dist > 10.0 else (0.72 if chasing else 0.45)
 	if chasing and dist < 3.4 and not (chase_target is Vehicle):
 		throttle = 0.45
+	if chasing and not (chase_target is Player or chase_target is Vehicle or chase_target is Aircraft) and dist < 7.0:
+		steer *= 0.45
+		throttle = 0.38
 	if absf(angle) > 0.95:
 		throttle *= 0.52
 	return Vector2(clampf(steer, -1, 1), throttle)
@@ -639,6 +643,10 @@ func repair() -> void:
 	burn_timer = 0.0
 	exploded = false
 	_damage_stage = 0
+	if is_inside_tree():
+		var game := get_tree().current_scene
+		if game and game.has_method("on_vehicle_repaired"):
+			game.on_vehicle_repaired(self)
 	apply_time(_night)
 
 

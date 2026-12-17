@@ -83,13 +83,20 @@ func clear() -> void:
 	just_ranked = 0
 
 
+func refresh_search(pos: Vector3, min_duration := 18.0) -> void:
+	if stars <= 0 or pos == Vector3.ZERO:
+		return
+	last_seen = pos
+	_search = maxf(_search, min_duration)
+
+
 func tick(delta: float, seen: bool, pos: Vector3) -> void:
 	_crime_cd = maxf(_crime_cd - delta, 0.0)
 	in_sight = seen
 	if seen:
 		last_seen = pos
 		_decay = 0.0
-		_search = 11.0
+		_search = maxf(_search, 16.0)
 		return
 	if heat <= 0.0:
 		_search = 0.0

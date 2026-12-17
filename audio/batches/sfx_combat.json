@@ -71,11 +71,26 @@
     {
       "out": "explosion.wav",
       "layers": [
-        {"type": "sfx", "kind": "explosion", "params": {"dur": 1.25, "boom": 1.0}},
-        {"type": "sfx", "kind": "glass_break", "params": {"size": 0.6, "seed": 31}, "at": 0.04, "gain": 0.45}
+        {"type": "sfx", "kind": "explosion", "params": {"dur": 1.6, "boom": 1.0}, "gain": 1.0},
+        {"type": "sfx", "kind": "punch", "params": {"dur": 0.24}, "gain": 0.85},
+        {"type": "sfx", "kind": "thunder", "params": {"dur": 1.25}, "at": 0.03, "gain": 0.55},
+        {"type": "sfx", "kind": "glass_break", "params": {"size": 0.75, "seed": 31}, "at": 0.05, "gain": 0.45},
+        {"type": "sfx", "kind": "steel_ball", "params": {"surface": "metal", "force": 0.95, "seed": 47}, "at": 0.14, "gain": 0.4}
       ],
-      "fx": [{"type": "reverb", "mix": 0.22, "size": 0.65}, {"type": "mono"}],
-      "normalize": -1.0
+      "fx": [{"type": "reverb", "mix": 0.26, "size": 0.7}, {"type": "mono"}],
+      "normalize": -0.8
+    },
+    {
+      "out": "death_cinematic.wav",
+      "layers": [
+        {"type": "drum", "kind": "taiko", "vel": 0.95, "gain": 0.85},
+        {"type": "sfx", "kind": "explosion", "params": {"dur": 1.35, "boom": 1.0}, "gain": 0.72},
+        {"type": "sfx", "kind": "heartbeat", "params": {"rate": 0.75, "dur": 2.2}, "at": 0.08, "gain": 0.45},
+        {"type": "sfx", "kind": "breath", "params": {"kind": "in", "dur": 0.55, "seed": 17}, "at": 0.15, "gain": 0.55},
+        {"type": "sfx", "kind": "breath", "params": {"kind": "out", "dur": 1.65, "seed": 29}, "at": 0.72, "gain": 0.72}
+      ],
+      "fx": [{"type": "lowpass", "cutoff": 2400}, {"type": "reverb", "mix": 0.28, "size": 0.75}, {"type": "fade", "in": 0.01, "out": 0.45}],
+      "normalize": -1.5
     },
     {
       "out": "punch_swing.wav",

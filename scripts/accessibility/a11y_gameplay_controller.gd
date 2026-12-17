@@ -154,8 +154,12 @@ func _process(delta: float) -> void:
 	if not _is_gameplay_active() or player == null or camera == null:
 		if nav.autowalk_active:
 			nav.stop_autowalk(player)
+		var fading_death := bool(game.call("is_death_audio_fading")) if game.has_method("is_death_audio_fading") else false
 		if audio:
-			audio.stop_world_loops()
+			if fading_death and player != null:
+				audio.tick_world_audio(game, _tracked_pos(player), delta)
+			else:
+				audio.stop_world_loops()
 		return
 	nav.process_camera_turn(camera, settings, delta, player.locked)
 	if (nav.beacon_active or nav.autowalk_active) and _nav_refresh_cd <= 0.0:

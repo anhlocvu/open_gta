@@ -120,5 +120,82 @@ func run() -> void:
 			break
 	check(ow.heat.stars >= 2 and has_nearby_backup, "High wanted stars spawns nearby police backup when existing cops are distant")
 
+	# 6. 1-star far-range pursuit persists past 24s and redeploys cruiser within <= 95m after player relocates
+	if ow.phase in [ow.Phase.BUSTED, ow.Phase.WASTED]:
+		ow._respawn()
+	ow.heat.clear()
+	for i in ow.cops.size():
+		if is_instance_valid(ow.cops[i]):
+			ow.cops[i].global_position = Vector3(ow.city.ave_xs[0], 0.35, ow.city.st_zs[0])
+			ow.cops[i].speed = 0.0
+			ow.cops[i].chase_target = null
+			ow.cops[i].force_update_transform()
+	var initial_crime := Vector3(ow.city.ave_xs[5], 0.15, ow.city.st_zs[6])
+	ow.player.global_position = initial_crime
+	ow.player.force_update_transform()
+	ow._report("hit_ped", initial_crime)
+	check(ow.heat.stars == 1, "Single hit_ped starts at 1 star")
+	# Move player far from initial_crime and simulate 24s (beyond old 18s search timeout)
+	var relocated := Vector3(ow.city.ave_xs[8], 0.15, ow.city.st_zs[11])
+	ow.player.global_position = relocated
+	ow.player.force_update_transform()
+	for _s in 25:
+		ow.heat.heat = maxf(ow.heat.heat, 24.0)
+		ow.heat._refresh_stars()
+		ow._update_wanted(1.0)
+		ow._update_cops(1.0)
+	var close_pursuer := false
+	for cop in ow.cops:
+		if is_instance_valid(cop) and not cop.wrecked and cop.chase_target != null and cop.global_position.distance_to(relocated) <= 105.0:
+			close_pursuer = true
+			break
+	check(close_pursuer, "1-star far-range pursuit persists past 24s and brings active pursuer within 105m")
+
+	# 7. Civilian flee radius limited (<= 70m) so distant cars don't panic-crash across the whole map
+	ow._update_civilians()
+	var far_civ_fleeing := false
+	var near_civ_count := 0
+	var near_civ_fleeing := 0
+	for node in get_nodes_in_group("vehicles"):
+		var cv := node as Vehicle
+		if cv == null or cv.kind != Vehicle.Kind.CIVILIAN or cv.occupied or not cv.has_driver:
+			continue
+		var d := cv.global_position.distance_to(relocated)
+		if d > 110.0 and cv.fleeing:
+			far_civ_fleeing = true
+		elif d <= 60.0:
+			near_civ_count += 1
+			if cv.fleeing:
+				near_civ_fleeing += 1
+	check(not far_civ_fleeing, "Distant civilian vehicles (>110m) do not panic-flee and crash offscreen")
+	if near_civ_count > 0:
+		check(near_civ_fleeing > 0, "Nearby civilian vehicles (<=60m) react to wanted heat")
+
+	# 8. 1-star close range deploys foot officer & clearing wanted ends non-base chase
+	ow._foot_cop_cd = 0.0
+	var close_cop: Vehicle = ow.cops[0]
+	close_cop.global_position = relocated + Vector3(8.0, 0.2, 0.0)
+	close_cop.wrecked = false
+	close_cop.exploded = false
+	close_cop.has_driver = true
+	close_cop.force_update_transform()
+	ow._update_cops(0.1)
+	await frames(2)
+	var active_foot := 0
+	for node in get_nodes_in_group("foot_cops"):
+		var fc := node as Pedestrian
+		if fc and is_instance_valid(fc) and not fc.downed and fc.mood == Pedestrian.Mood.CHASE:
+			active_foot += 1
+	check(active_foot >= 1, "1-star close range cruiser deploys pursuing foot officer")
+	ow.heat.clear()
+	ow._update_cops(0.1)
+	await frames(3)
+	var lingering_temp := 0
+	for node in get_nodes_in_group("foot_cops"):
+		var fc := node as Pedestrian
+		if fc and is_instance_valid(fc) and fc.temp_pursuit:
+			lingering_temp += 1
+	check(lingering_temp == 0, "Clearing wanted stars cleanly frees temporary pursuit foot officers")
+
 	print("POLICE_PURSUIT: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)

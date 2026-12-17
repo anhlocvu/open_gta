@@ -37,6 +37,8 @@ var _objective: Label
 var _stars: Label
 var _prompt: Label
 var _banner: Label
+var _death_overlay: ColorRect
+var _death_label: Label
 var _dist: Label
 var _district: Label
 var _start_panel: ColorRect
@@ -196,6 +198,44 @@ func set_prompt(text: String) -> void:
 	_prompt.text = text
 
 
+func set_death_overlay_alpha(alpha: float) -> void:
+	if _death_overlay == null:
+		return
+	var a := clampf(alpha, 0.0, 1.0)
+	_death_overlay.color.a = a
+	_death_overlay.visible = a > 0.002
+
+
+func death_overlay_alpha() -> float:
+	if _death_overlay == null or not _death_overlay.visible:
+		return 0.0
+	return _death_overlay.color.a
+
+
+func set_death_label_alpha(alpha: float, text := "YOU DIED") -> void:
+	if _death_label == null:
+		return
+	var a := clampf(alpha, 0.0, 1.0)
+	_death_label.text = text
+	_death_label.modulate.a = a
+	_death_label.visible = a > 0.002
+
+
+func death_label_alpha() -> float:
+	if _death_label == null or not _death_label.visible:
+		return 0.0
+	return _death_label.modulate.a
+
+
+func death_label_text() -> String:
+	return _death_label.text if _death_label else ""
+
+
+func reset_death_visuals() -> void:
+	set_death_overlay_alpha(0.0)
+	set_death_label_alpha(0.0, "YOU DIED")
+
+
 func set_banner(text: String) -> void:
 	_banner.text = text
 	_banner.visible = text != ""
@@ -346,6 +386,22 @@ func _build() -> void:
 	_banner.offset_right = 420
 	_banner.offset_bottom = 40
 	root.add_child(_banner)
+
+	_death_overlay = ColorRect.new()
+	_death_overlay.color = Color(0.0, 0.0, 0.0, 0.0)
+	_death_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_death_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_death_overlay.visible = false
+	add_child(_death_overlay)
+
+	_death_label = _label(64, Color("d83a3a"), "YOU DIED")
+	_death_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_death_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_death_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_death_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_death_label.modulate.a = 0.0
+	_death_label.visible = false
+	_death_overlay.add_child(_death_label)
 
 	_start_panel = ColorRect.new()
 	_start_panel.color = Color(0.08, 0.11, 0.16, 0.84)

@@ -214,8 +214,15 @@ func _physics_process(delta: float) -> void:
 	if mood == Mood.CHASE:
 		var game := get_tree().current_scene
 		var wanted := int(game.get_wanted()) if (game and game.has_method("get_wanted")) else 0
-		if temp_pursuit and wanted <= 0:
-			queue_free()
+		if wanted <= 0:
+			if temp_pursuit:
+				queue_free()
+				return
+			mood = Mood.WALK
+			velocity.x = 0.0
+			velocity.z = 0.0
+			Models.play_move(_anim, false)
+			move_and_slide()
 			return
 		var ply := get_tree().get_first_node_in_group("player") as Player
 		if ply:
@@ -224,11 +231,24 @@ func _physics_process(delta: float) -> void:
 			var dist := to.length()
 			if dist > 0.2:
 				var dir := to.normalized()
+				var space_chase := get_world_3d().direct_space_state
+				var eye := global_position + Vector3(0, 0.9, 0)
+				if not space_chase.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + dir * 1.4, 1)).is_empty():
+					var left_d := dir.rotated(Vector3.UP, 0.85)
+					var right_d := dir.rotated(Vector3.UP, -0.85)
+					var hit_l := not space_chase.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + left_d * 1.4, 1)).is_empty()
+					var hit_r := not space_chase.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + right_d * 1.4, 1)).is_empty()
+					if not hit_l and hit_r:
+						dir = left_d
+					elif not hit_r and hit_l:
+						dir = right_d
+					else:
+						dir = left_d if (get_instance_id() % 2 == 0) else right_d
 				velocity.x = dir.x * 6.1
 				velocity.z = dir.z * 6.1
 				rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), 1.0 - exp(-10.0 * delta))
 			_chase_fire_cd = maxf(_chase_fire_cd - delta, 0.0)
-			if is_officer and wanted >= 3 and dist > 4.2 and dist < 24.0 and not ply.in_vehicle and _chase_fire_cd <= 0.0:
+			if is_officer and wanted >= 2 and dist > 4.2 and dist < 24.0 and not ply.in_vehicle and not ply.locked and ply.health > 0.0 and _chase_fire_cd <= 0.0:
 				if WantedSystem.has_los(get_world_3d(), global_position, ply.global_position):
 					_chase_fire_cd = 1.85
 					ply.take_damage(8.0)

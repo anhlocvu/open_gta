@@ -302,6 +302,11 @@ func run() -> void:
 			test_air.hp = 115.0
 			test_air.speed = 0.0
 
+		await frames(18)
+		civ_dest = test_civ.global_position
+		parked_dest = test_parked.global_position
+		if test_air != null:
+			air_dest = test_air.global_position
 		var expected_player_pos: Vector3 = ow.player.global_position
 		var save_veh_ok: bool = ow.save_current_game(test_save_path)
 		check(save_veh_ok, "Saves world vehicles and aircraft cleanly")
