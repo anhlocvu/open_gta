@@ -1644,19 +1644,15 @@ func _update_wanted(delta: float) -> void:
 	heat.tick(delta, seen, tracked_pos)
 	if heat.stars > 0 and not seen:
 		_dispatch_refresh_cd = maxf(_dispatch_refresh_cd - delta, 0.0)
-		var moved_far := heat.last_seen == Vector3.ZERO or heat.last_seen.distance_to(tracked_pos) > 26.0
+		var moved_far := heat.last_seen == Vector3.ZERO or heat.last_seen.distance_to(tracked_pos) > 14.0
 		if _dispatch_refresh_cd <= 0.0 and (not heat.searching() or moved_far):
-			var dispatch_pos := tracked_pos
-			if roads and roads.grid_count > 0:
-				var ni := roads.nearest(tracked_pos)
-				if ni >= 0 and ni < roads.nodes.size():
-					dispatch_pos = Vector3(roads.nodes[ni].x, 0.15, roads.nodes[ni].z)
-			heat.refresh_search(dispatch_pos, 16.0 + float(heat.stars) * 4.0)
-			_dispatch_refresh_cd = 3.2
+			heat.refresh_search(tracked_pos, 16.0 + float(heat.stars) * 4.0)
+			_dispatch_refresh_cd = 2.0
 	else:
 		_dispatch_refresh_cd = 0.0
 	if heat.stars != _last_wanted:
 		if heat.stars > _last_wanted:
+			_cop_dispatch_cd = 0.0
 			hud.page("DISPATCH  ·  %s  ·  %d units" % [heat.label(), heat.cop_count()])
 			_scare_nearby(tracked_pos)
 		_last_wanted = heat.stars
@@ -1668,10 +1664,10 @@ func _cops_can_see() -> bool:
 	var target := _tracked()
 	var world := get_world_3d()
 	for cop in cops:
-		if not is_instance_valid(cop):
+		if not is_instance_valid(cop) or cop.wrecked or cop.exploded or not cop.has_driver:
 			continue
 		var d := cop.global_position.distance_to(target.global_position)
-		if d > 52.0:
+		if d > 58.0:
 			continue
 		if not WantedSystem.has_los(world, cop.global_position, target.global_position):
 			continue
@@ -1679,11 +1675,11 @@ func _cops_can_see() -> bool:
 		to.y = 0.0
 		var fwd := -cop.global_transform.basis.z
 		fwd.y = 0.0
-		if d < 14.0 or fwd.dot(to.normalized()) > 0.12:
+		if d < 20.0 or fwd.dot(to.normalized()) > -0.05:
 			return true
 	for node in get_tree().get_nodes_in_group("foot_cops"):
 		var foot := node as Pedestrian
-		if foot and not foot.downed and foot.global_position.distance_to(player.global_position) < 16.0:
+		if foot and not foot.downed and foot.global_position.distance_to(player.global_position) < 26.0:
 			if WantedSystem.has_los(world, foot.global_position, player.global_position):
 				return true
 	return false
@@ -1693,10 +1689,12 @@ func _pick_cop_spawn_near(origin: Vector3) -> Vector3:
 	if roads and roads.grid_count > 0:
 		var best := Vector3.ZERO
 		var best_score := INF
+		var fallback_best := Vector3.ZERO
+		var fallback_score := INF
 		for i in roads.grid_count:
 			var p := roads.nodes[i]
 			var d := origin.distance_to(p)
-			if d < 52.0 or d > 115.0:
+			if d < 24.0 or d > 145.0:
 				continue
 			var clear := true
 			for node in get_tree().get_nodes_in_group("vehicles"):
@@ -1704,32 +1702,100 @@ func _pick_cop_spawn_near(origin: Vector3) -> Vector3:
 				if v and is_instance_valid(v) and v.global_position.distance_to(p) < 7.0:
 					clear = false
 					break
-			if clear and absf(d - 72.0) < best_score:
-				best_score = absf(d - 72.0)
-				best = Vector3(p.x, 0.35, p.z)
+			if not clear:
+				continue
+			if d >= 32.0 and d <= 95.0:
+				var score := absf(d - 46.0)
+				if score < best_score:
+					best_score = score
+					best = Vector3(p.x, 0.35, p.z)
+			var fscore := absf(d - 48.0)
+			if fscore < fallback_score:
+				fallback_score = fscore
+				fallback_best = Vector3(p.x, 0.35, p.z)
 		if best != Vector3.ZERO:
 			return best
+		if fallback_best != Vector3.ZERO:
+			return fallback_best
 	if city and not city.patrol.is_empty():
 		var fallback := city.patrol[cops.size() % city.patrol.size()]
 		if fallback.distance_to(origin) < 26.0:
 			fallback = city.patrol[(cops.size() + 3) % city.patrol.size()]
 		return Vector3(fallback.x, 0.35, fallback.z)
-	return Vector3(origin.x + 65.0, 0.35, origin.z)
+	return Vector3(origin.x + 48.0, 0.35, origin.z)
 
 
-func _deploy_foot_officer(cop: Vehicle) -> void:
+func _orient_cop_along_road(cop: Vehicle, spawn_pos: Vector3, target_pos: Vector3, initial_speed := 12.0) -> void:
 	if cop == null or not is_instance_valid(cop):
 		return
-	var ped := Pedestrian.new()
-	ped.is_officer = true
-	ped.temp_pursuit = true
-	ped.mood = Pedestrian.Mood.CHASE
-	add_child(ped)
-	var offset := cop.global_transform.basis.x * 2.1 + Vector3(0.0, 0.15, 0.0)
-	var spawn_p := cop.global_position + offset
-	ped.setup([spawn_p], 0, 1)
-	ped.global_position = spawn_p
-	ped.mood = Pedestrian.Mood.CHASE
+	cop.global_position = spawn_pos
+	cop.bind_graph(roads)
+	var aim_pt := target_pos
+	if roads and is_inside_tree():
+		var space := get_world_3d().direct_space_state
+		var res := roads.astar_path(spawn_pos, target_pos, {}, space, [cop.get_rid()], "drive", 1.0)
+		var pts := res.get("points", PackedVector3Array()) as PackedVector3Array
+		for pt in pts:
+			if Vector2(pt.x - spawn_pos.x, pt.z - spawn_pos.z).length() >= 4.0:
+				aim_pt = pt
+				break
+	cop.rotation.y = A11yRadar.yaw_toward(spawn_pos, aim_pt)
+	cop.speed = initial_speed
+	cop._ai_path = PackedVector3Array()
+	cop._ai_path_i = 0
+	cop._ai_repath_t = 0.0
+	cop._ai_recover_t = 0.0
+	cop._ai_stuck_t = 0.0
+	cop._ai_stuck_pos = spawn_pos
+	cop._ai_blocked_edges.clear()
+	cop.force_update_transform()
+
+
+func _find_clear_dismount_pos(cop: Vehicle, prefer_side: float) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var origin := cop.global_position + Vector3(0.0, 0.9, 0.0)
+	var right := cop.global_transform.basis.x
+	var fwd := -cop.global_transform.basis.z
+	var candidates: Array[Vector3] = [
+		cop.global_position + right * (2.1 * prefer_side),
+		cop.global_position - right * (2.1 * prefer_side),
+		cop.global_position - fwd * 2.9,
+		cop.global_position + fwd * 2.9,
+	]
+	for cand in candidates:
+		var q := PhysicsRayQueryParameters3D.create(origin, cand + Vector3(0.0, 0.9, 0.0), 1, [cop.get_rid()])
+		if space.intersect_ray(q).is_empty():
+			return Vector3(cand.x, 0.15, cand.z)
+	return Vector3(cop.global_position.x, 0.15, cop.global_position.z)
+
+
+func _deploy_foot_officer(cop: Vehicle, deploy_count := 1) -> void:
+	if cop == null or not is_instance_valid(cop):
+		return
+	var had_speed := absf(cop.speed)
+	cop.has_driver = false
+	cop.ai_enabled = false
+	cop.chase_target = null
+	cop.braking = true
+	if had_speed > 7.5:
+		cop._emit_vehicle_audio(&"screech", 0.85)
+	cop._emit_vehicle_audio(&"door", 1.0)
+	var count := clampi(deploy_count, 1, 2 if heat.stars >= 2 else 1)
+	var to_player := player.global_position - cop.global_position
+	var side_sign := 1.0 if cop.global_transform.basis.x.dot(to_player) >= 0.0 else -1.0
+	for n in count:
+		var ped := Pedestrian.new()
+		ped.is_officer = true
+		ped.temp_pursuit = true
+		ped.mood = Pedestrian.Mood.CHASE
+		add_child(ped)
+		var spawn_p := _find_clear_dismount_pos(cop, side_sign if n == 0 else -side_sign)
+		ped.setup([spawn_p], 0, 1)
+		ped.global_position = spawn_p
+		ped.rotation.y = A11yRadar.yaw_toward(spawn_p, player.global_position)
+		ped.mood = Pedestrian.Mood.CHASE
+	if a11y and a11y.has_method("on_police_dismount"):
+		a11y.on_police_dismount(heat.stars)
 
 
 func _update_cops(delta := 0.016) -> void:
@@ -1744,11 +1810,29 @@ func _update_cops(delta := 0.016) -> void:
 	var nearby_intact := 0
 	var farthest_cop: Vehicle = null
 	var farthest_d := 0.0
+	var recycle_vacated: Vehicle = null
+	var recycle_d := 0.0
+	var recycle_wrecked: Vehicle = null
+	var recycle_wrecked_d := 0.0
 	for cop in cops:
-		if cop.wrecked or cop.exploded or cop.occupied or not cop.has_driver:
+		if cop.occupied:
 			continue
 		var d := cop.global_position.distance_to(me)
-		if d <= 105.0:
+		if cop.wrecked or cop.exploded:
+			if d > 55.0 and d > recycle_wrecked_d:
+				recycle_wrecked_d = d
+				recycle_wrecked = cop
+			continue
+		if not cop.has_driver:
+			if heat.stars <= 0 and d > 65.0:
+				cop.has_driver = true
+				cop.ai_enabled = true
+				cop.braking = false
+			elif d > 40.0 and d > recycle_d:
+				recycle_d = d
+				recycle_vacated = cop
+			continue
+		if d <= 95.0:
 			nearby_intact += 1
 		if d > farthest_d:
 			farthest_d = d
@@ -1756,22 +1840,32 @@ func _update_cops(delta := 0.016) -> void:
 	while cops.size() < need:
 		var spawn := _pick_cop_spawn_near(me)
 		var spawned := _make_cop(spawn, cops.size())
-		spawned.rotation.y = A11yRadar.yaw_toward(spawn, me)
+		_orient_cop_along_road(spawned, spawn, me, 12.0 if heat.stars > 0 else 0.0)
 		nearby_intact += 1
-	if heat.stars > 0 and nearby_intact < mini(need, 2) and (_cop_dispatch_cd <= 0.0 or nearby_intact == 0):
+	var want_near := mini(need, 2 + mini(heat.stars / 2, 2))
+	if heat.stars > 0 and nearby_intact < want_near and (_cop_dispatch_cd <= 0.0 or nearby_intact == 0):
 		var backup_pos := _pick_cop_spawn_near(me)
 		if cops.size() < 6:
 			var backup := _make_cop(backup_pos, cops.size())
-			backup.rotation.y = A11yRadar.yaw_toward(backup_pos, me)
-		elif farthest_cop != null and farthest_d > 115.0:
-			farthest_cop.global_position = backup_pos
-			farthest_cop.rotation.y = A11yRadar.yaw_toward(backup_pos, me)
-			farthest_cop.speed = 10.0
-			farthest_cop.bind_graph(roads)
-			farthest_cop.force_update_transform()
-		_cop_dispatch_cd = 1.6
+			_orient_cop_along_road(backup, backup_pos, me, 12.0)
+		elif farthest_cop != null and farthest_d > 95.0:
+			_orient_cop_along_road(farthest_cop, backup_pos, me, 12.0)
+		elif recycle_vacated != null:
+			recycle_vacated.has_driver = true
+			recycle_vacated.ai_enabled = true
+			recycle_vacated.braking = false
+			_orient_cop_along_road(recycle_vacated, backup_pos, me, 12.0)
+		elif recycle_wrecked != null:
+			recycle_wrecked.repair()
+			recycle_wrecked.has_driver = true
+			recycle_wrecked.ai_enabled = true
+			recycle_wrecked.braking = false
+			_orient_cop_along_road(recycle_wrecked, backup_pos, me, 12.0)
+		_cop_dispatch_cd = 1.2
 	if heat.last_seen != Vector3.ZERO:
 		last_seen_mark.global_position = heat.last_seen
+	var target_speed := absf(active_vehicle.speed) if (player.in_vehicle and active_vehicle) else 0.0
+	var can_dismount := (not player.in_vehicle) or target_speed < 11.0
 	for idx in cops.size():
 		var cop := cops[idx]
 		if not is_instance_valid(cop) or cop.occupied or not cop.has_driver or cop.wrecked or cop.exploded:
@@ -1788,16 +1882,21 @@ func _update_cops(delta := 0.016) -> void:
 				last_seen_mark.global_position = me
 			cop.chase_target = last_seen_mark
 			cop.ai_max_speed = 58.0 + float(heat.stars) * 2.5
-		if heat.stars >= 1 and not player.in_vehicle and active_aircraft == null and _foot_cop_cd <= 0.0:
-			if cop.global_position.distance_to(player.global_position) < 14.5:
+		if heat.stars >= 1 and can_dismount and active_aircraft == null and _foot_cop_cd <= 0.0:
+			var d_player := cop.global_position.distance_to(player.global_position)
+			if player.in_vehicle and d_player < 22.0:
+				cop.ai_max_speed = 9.0
+			var ready_in_car := (not player.in_vehicle) or (d_player < 16.5 and absf(cop.speed) < 10.5)
+			if d_player < 19.0 and ready_in_car and WantedSystem.has_los(get_world_3d(), cop.global_position, player.global_position):
 				var near_officers := 0
 				for node in get_tree().get_nodes_in_group("foot_cops"):
 					var fc := node as Pedestrian
-					if fc and is_instance_valid(fc) and not fc.downed and fc.global_position.distance_to(player.global_position) < 38.0:
+					if fc and is_instance_valid(fc) and not fc.downed and fc.global_position.distance_to(player.global_position) < 36.0:
 						near_officers += 1
-				if near_officers < mini(heat.stars, 3):
-					_deploy_foot_officer(cop)
-					_foot_cop_cd = 4.0
+				var max_foot := mini(heat.stars + 1, 4)
+				if near_officers < max_foot:
+					_deploy_foot_officer(cop, max_foot - near_officers)
+					_foot_cop_cd = 3.2
 
 
 func _update_civilians() -> void:

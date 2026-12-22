@@ -14,6 +14,7 @@ var _prev_grounded := true
 var _prev_sliding := false
 var _prev_plating := false
 var _empty_click_cd := 0.0
+var _dismount_callout_cd := 0.0
 var _last_wanted := 0
 var _last_district := ""
 var _nav_refresh_cd := 0.0
@@ -32,12 +33,22 @@ func reset_state() -> void:
 	_prev_grounded = true
 	_prev_sliding = false
 	_prev_plating = false
+	_empty_click_cd = 0.0
+	_dismount_callout_cd = 0.0
 	_last_wanted = 0
 	_last_district = ""
 
 
 func sync_wanted(stars: int) -> void:
 	_last_wanted = stars
+
+
+func on_police_dismount(stars: int) -> void:
+	if _dismount_callout_cd > 0.0:
+		return
+	_dismount_callout_cd = 4.5
+	var msg := "Armed police exiting cruiser!" if stars >= 2 else "Police officer on foot, trying to arrest you."
+	A11yUIHelper.say(msg, false, 2, &"a11y_pursuit")
 
 
 func on_weapon_fired(shooter_id: int, pos: Vector3, is_ally: bool) -> void:
@@ -144,6 +155,7 @@ func handle_input(event: InputEvent) -> bool:
 
 func _process(delta: float) -> void:
 	_empty_click_cd = maxf(_empty_click_cd - delta, 0.0)
+	_dismount_callout_cd = maxf(_dismount_callout_cd - delta, 0.0)
 	_nav_refresh_cd = maxf(_nav_refresh_cd - delta, 0.0)
 	if game == null:
 		return

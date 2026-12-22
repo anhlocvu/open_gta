@@ -22,7 +22,7 @@ var loot_weapon_id: int = Arsenal.Id.NONE
 
 var _down_t := 0.0
 var _wait_t := 0.0
-var _chase_fire_cd := 1.2
+var _chase_fire_cd := 0.35
 var _look: Node3D
 var _anim: AnimationPlayer
 var _flee_target := Vector3.ZERO
@@ -226,37 +226,59 @@ func _physics_process(delta: float) -> void:
 			return
 		var ply := get_tree().get_first_node_in_group("player") as Player
 		if ply:
-			var to := ply.global_position - global_position
+			var active_veh: Vehicle = game.get("active_vehicle") as Vehicle if (game and ply.in_vehicle) else null
+			var aim_target := active_veh.global_position if (active_veh and is_instance_valid(active_veh)) else ply.global_position
+			var to := aim_target - global_position
 			to.y = 0.0
 			var dist := to.length()
+			var shot_target := aim_target + Vector3(0.0, 0.9 if (active_veh and is_instance_valid(active_veh)) else 1.2, 0.0)
+			var space_chase := get_world_3d().direct_space_state
+			var has_los := WantedSystem.has_los(get_world_3d(), global_position, aim_target)
+			var armed_hold := is_officer and wanted >= 2 and dist < 11.5 and has_los and not ply.locked and ply.health > 0.0
+			var dir := to.normalized() if dist > 0.2 else -global_transform.basis.z
 			if dist > 0.2:
-				var dir := to.normalized()
-				var space_chase := get_world_3d().direct_space_state
 				var eye := global_position + Vector3(0, 0.9, 0)
-				if not space_chase.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + dir * 1.4, 1)).is_empty():
+				if not armed_hold and not space_chase.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + dir * 1.6, 1 | 4 | 8)).is_empty():
 					var left_d := dir.rotated(Vector3.UP, 0.85)
 					var right_d := dir.rotated(Vector3.UP, -0.85)
-					var hit_l := not space_chase.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + left_d * 1.4, 1)).is_empty()
-					var hit_r := not space_chase.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + right_d * 1.4, 1)).is_empty()
+					var hit_l := not space_chase.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + left_d * 1.6, 1 | 4 | 8)).is_empty()
+					var hit_r := not space_chase.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + right_d * 1.6, 1 | 4 | 8)).is_empty()
 					if not hit_l and hit_r:
 						dir = left_d
 					elif not hit_r and hit_l:
 						dir = right_d
 					else:
 						dir = left_d if (get_instance_id() % 2 == 0) else right_d
-				velocity.x = dir.x * 6.1
-				velocity.z = dir.z * 6.1
 				rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), 1.0 - exp(-10.0 * delta))
+			if armed_hold:
+				var move_spd := 1.4 if dist > 6.5 else 0.0
+				velocity.x = dir.x * move_spd
+				velocity.z = dir.z * move_spd
+			elif dist > 0.2:
+				var chase_spd := 6.5 if wanted <= 1 else 6.1
+				velocity.x = dir.x * chase_spd
+				velocity.z = dir.z * chase_spd
+			else:
+				velocity.x = 0.0
+				velocity.z = 0.0
 			_chase_fire_cd = maxf(_chase_fire_cd - delta, 0.0)
-			if is_officer and wanted >= 2 and dist > 4.2 and dist < 24.0 and not ply.in_vehicle and not ply.locked and ply.health > 0.0 and _chase_fire_cd <= 0.0:
-				if WantedSystem.has_los(get_world_3d(), global_position, ply.global_position):
-					_chase_fire_cd = 1.85
-					ply.take_damage(8.0)
-					if game and game.get("shot_effects") and game.shot_effects:
-						game.shot_effects.emit_shot(global_position + Vector3(0, 1.4, 0), ply.global_position + Vector3(0, 1.2, 0))
-					if game and game.get("a11y") and game.a11y:
-						game.a11y.on_weapon_fired(1, global_position + Vector3(0, 1.4, 0), false)
-		Models.play_move(_anim, true, true)
+			if is_officer and wanted >= 2 and dist >= 1.4 and dist < 30.0 and not ply.locked and ply.health > 0.0 and _chase_fire_cd <= 0.0 and has_los:
+				_chase_fire_cd = maxf(1.45 - float(wanted) * 0.12, 0.85)
+				var muzzle := global_position + Vector3(0, 1.4, 0)
+				if game and game.get("shot_effects") and game.shot_effects:
+					game.shot_effects.emit_shot(muzzle, shot_target)
+				if game and game.get("a11y") and game.a11y:
+					game.a11y.on_weapon_fired(1, muzzle, false)
+				if active_veh and is_instance_valid(active_veh):
+					active_veh.apply_damage(3.5 + float(wanted) * 0.7)
+					if game and game.get("a11y") and game.a11y and game.a11y.get("audio"):
+						game.a11y.audio.play_vehicle_hit(shot_target, false)
+					if dist < 18.0:
+						ply.take_damage(1.5 + float(wanted) * 0.4)
+				else:
+					ply.take_damage(4.5 + float(wanted) * 1.0)
+		var moving_now := Vector2(velocity.x, velocity.z).length() > 0.35
+		Models.play_move(_anim, moving_now, moving_now)
 		move_and_slide()
 		return
 

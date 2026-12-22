@@ -71,6 +71,7 @@ var _ai_recover_t := 0.0
 var _ai_recover_steer := 0.0
 var _ai_wait_stuck_t := 0.0
 var _ai_blocked_edges: Dictionary = {}
+var _ai_evade_side := 0.0
 
 
 func setup(p_kind: Kind, spawn: Vector3, facing_y := 0.0) -> void:
@@ -251,6 +252,7 @@ func _physics_process(delta: float) -> void:
 			_explode()
 	var manual_handbrake := false
 	var auto_brake := false
+	var forced_brake := kind == Kind.COP and not has_driver and not occupied
 	if occupied:
 		var input := _player_input()
 		manual_handbrake = Input.is_action_pressed("jump") or Input.is_physical_key_pressed(KEY_SPACE)
@@ -267,7 +269,7 @@ func _physics_process(delta: float) -> void:
 		elif a11y_handbrake and absf(speed) <= 0.25:
 			a11y_handbrake = false
 		auto_brake = a11y_handbrake and not manual_handbrake
-	elif ai_enabled:
+	elif ai_enabled and not forced_brake:
 		a11y_handbrake = false
 		var ai := _ai_drive(delta)
 		steer = ai.x
@@ -285,8 +287,8 @@ func _physics_process(delta: float) -> void:
 		throttle = 0.0
 		if exploded:
 			speed = 0.0
-	throttle_input = clampf(throttle, -1.0, 1.0) if (occupied or ai_enabled) and not wrecked and not exploded else 0.0
-	var handbrake := manual_handbrake or auto_brake
+	throttle_input = clampf(throttle, -1.0, 1.0) if (occupied or (ai_enabled and not forced_brake)) and not wrecked and not exploded else 0.0
+	var handbrake := manual_handbrake or auto_brake or forced_brake
 	braking = throttle < -0.05 or handbrake
 	if throttle > 0.05 and not handbrake:
 		var push := accel - absf(speed) * 0.16
@@ -301,6 +303,8 @@ func _physics_process(delta: float) -> void:
 		var stop_rate := brake_rate * 1.35
 		if auto_brake:
 			stop_rate = maxf(brake_rate * 2.8, absf(speed) * 6.5)
+		elif forced_brake:
+			stop_rate = maxf(brake_rate * 1.55, absf(speed) * 4.5)
 		elif not handbrake:
 			stop_rate = coast
 		speed = move_toward(speed, 0.0, stop_rate * delta)
@@ -397,20 +401,31 @@ func _ai_drive(delta := 0.016) -> Vector2:
 	if _ai_recover_t > 0.0:
 		_ai_recover_t = maxf(_ai_recover_t - delta, 0.0)
 		return Vector2(_ai_recover_steer, -0.78)
+	var excl: Array[RID] = [get_rid()]
+	if chasing and chase_target is CollisionObject3D:
+		excl.append((chase_target as CollisionObject3D).get_rid())
 	if graph:
 		if chasing:
 			var space_chk := get_world_3d().direct_space_state
 			var dist_direct := global_position.distance_to(chase_target.global_position)
-			var clear_direct := dist_direct < 22.0 and RoadGraph.corridor_clear(space_chk, global_position, chase_target.global_position, 0.95, [get_rid()], 1)
+			var clear_direct := dist_direct < 24.0 and RoadGraph.corridor_clear(space_chk, global_position, chase_target.global_position, 0.95, excl, 1 | 4 | 8)
 			if not clear_direct:
 				_ai_repath_t -= delta
 				if _ai_repath_t <= 0.0 or _ai_path.is_empty() or dest.distance_to(_ai_last_dest) > 10.0:
-					var res := graph.astar_path(global_position, dest, _ai_blocked_edges, space_chk, [get_rid()], "drive", 1.0)
+					var res := graph.astar_path(global_position, dest, _ai_blocked_edges, space_chk, excl, "drive", 1.0)
 					_ai_path = res.get("points", PackedVector3Array([dest])) as PackedVector3Array
 					_ai_path_i = 0
+					if _ai_path.size() >= 2:
+						var p0 := Vector2(_ai_path[0].x, _ai_path[0].z)
+						var p1 := Vector2(_ai_path[1].x, _ai_path[1].z)
+						var cur2 := Vector2(global_position.x, global_position.z)
+						var seg := p1 - p0
+						var seg_len_sq := seg.length_squared()
+						if seg_len_sq > 1.0 and (cur2 - p0).dot(seg) / seg_len_sq > 0.08:
+							_ai_path_i = 1
 					_ai_repath_t = 0.45
 					_ai_last_dest = dest
-				while _ai_path_i < _ai_path.size() - 1 and Vector2(global_position.x - _ai_path[_ai_path_i].x, global_position.z - _ai_path[_ai_path_i].z).length() < 6.5:
+				while _ai_path_i < _ai_path.size() - 1 and Vector2(global_position.x - _ai_path[_ai_path_i].x, global_position.z - _ai_path[_ai_path_i].z).length() < 8.5:
 					_ai_path_i += 1
 				if _ai_path_i < _ai_path.size():
 					dest = _ai_path[_ai_path_i]
@@ -436,7 +451,8 @@ func _ai_drive(delta := 0.016) -> Vector2:
 	if fwd.length_squared() > 0.001:
 		fwd = fwd.normalized()
 	var angle := fwd.signed_angle_to(desired, Vector3.UP)
-	var steer := clampf(angle / 0.42, -1.0, 1.0)
+	# rotate_y(-steer * turn * sign(speed) * dt): positive angle (target on left) needs negative steer.
+	var steer := -clampf(angle / 0.42, -1.0, 1.0)
 	if chasing or fleeing:
 		_ai_stuck_t += delta
 		if _ai_stuck_t >= 1.1:
@@ -445,7 +461,8 @@ func _ai_drive(delta := 0.016) -> Vector2:
 			_ai_stuck_t = 0.0
 			if moved < 0.85:
 				_ai_recover_t = 0.72
-				_ai_recover_steer = -1.0 if angle >= 0.0 else 1.0
+				# While reversing (speed < 0), positive steer rotates nose left (+yaw).
+				_ai_recover_steer = 1.0 if angle >= 0.0 else -1.0
 				_ai_repath_t = 0.0
 				if graph and _ai_path_i > 0 and _ai_path_i < _ai_path.size():
 					var a := graph.nearest(global_position)
@@ -467,22 +484,33 @@ func _ai_drive(delta := 0.016) -> Vector2:
 		elif wall_r and not wall_l:
 			steer = -0.95
 		else:
-			steer += 0.95 if angle >= 0.0 else -0.95
-	var excl: Array[RID] = [get_rid()]
-	if chasing and chase_target is CollisionObject3D:
-		excl.append((chase_target as CollisionObject3D).get_rid())
+			steer += -0.95 if angle >= 0.0 else 0.95
 	var origin_car := global_position + Vector3(0, 0.72, 0)
-	var car_q := PhysicsRayQueryParameters3D.create(origin_car, origin_car + fwd * 8.5, 4 | 8, excl)
-	var car := space.intersect_ray(car_q)
-	if car and not fleeing:
+	var right_vec := Vector3(-fwd.z, 0.0, fwd.x)
+	var car := space.intersect_ray(PhysicsRayQueryParameters3D.create(origin_car, origin_car + fwd * 8.5, 4 | 8, excl))
+	var car_fl := space.intersect_ray(PhysicsRayQueryParameters3D.create(origin_car - right_vec * 0.85, origin_car - right_vec * 0.85 + fwd * 6.5, 4 | 8, excl)) if chasing else {}
+	var car_fr := space.intersect_ray(PhysicsRayQueryParameters3D.create(origin_car + right_vec * 0.85, origin_car + right_vec * 0.85 + fwd * 6.5, 4 | 8, excl)) if chasing else {}
+	if (car or car_fl or car_fr) and not fleeing:
 		if chasing:
 			var car_l := space.intersect_ray(PhysicsRayQueryParameters3D.create(origin_car, origin_car + left_dir * 7.2, 1 | 4 | 8, excl))
 			var car_r := space.intersect_ray(PhysicsRayQueryParameters3D.create(origin_car, origin_car + right_dir * 7.2, 1 | 4 | 8, excl))
-			var evade_steer := -0.92 if (car_l.is_empty() and not car_r.is_empty()) else (0.92 if (car_r.is_empty() and not car_l.is_empty()) else (-0.88 if angle < 0.0 else 0.88))
+			if car_l.is_empty() and not car_r.is_empty():
+				_ai_evade_side = -1.0
+			elif car_r.is_empty() and not car_l.is_empty():
+				_ai_evade_side = 1.0
+			elif not car and car_fr and not car_fl:
+				_ai_evade_side = -1.0
+			elif not car and car_fl and not car_fr:
+				_ai_evade_side = 1.0
+			elif _ai_evade_side == 0.0:
+				_ai_evade_side = 1.0 if (angle < -0.1 or (absf(angle) <= 0.1 and get_instance_id() % 2 == 0)) else -1.0
+			var hit_dict := car if not car.is_empty() else (car_fl if not car_fl.is_empty() else car_fr)
+			var hit_d := global_position.distance_to(hit_dict.get("position", global_position + fwd * 8.5))
+			var bypass_thr := 0.34 if hit_d < 4.8 else 0.62
 			if _horn_cd <= 0.0 and randf() < 0.2:
 				_horn_cd = 3.5
 				_emit_vehicle_audio(&"horn", 0.8)
-			return Vector2(evade_steer, 0.62)
+			return Vector2(_ai_evade_side * 0.92, bypass_thr)
 		_ai_wait_stuck_t += delta
 		if _ai_wait_stuck_t > 2.2:
 			_ai_wait_stuck_t = 0.0
@@ -493,15 +521,25 @@ func _ai_drive(delta := 0.016) -> Vector2:
 			_horn_cd = 3.5
 			_emit_vehicle_audio(&"horn", 0.8)
 		return Vector2(steer * 0.3, -0.2)
+	_ai_evade_side = 0.0
 	_ai_wait_stuck_t = 0.0
 	var throttle := 0.96 if dist > 10.0 else (0.72 if chasing else 0.45)
 	if chasing and dist < 3.4 and not (chase_target is Vehicle):
 		throttle = 0.45
-	if chasing and not (chase_target is Player or chase_target is Vehicle or chase_target is Aircraft) and dist < 7.0:
-		steer *= 0.45
-		throttle = 0.38
-	if absf(angle) > 0.95:
-		throttle *= 0.52
+	if chasing and not (chase_target is Player or chase_target is Vehicle or chase_target is Aircraft) and dist < 3.5:
+		steer *= 0.55
+		throttle = 0.45
+	if absf(angle) > 0.38:
+		throttle *= lerpf(1.0, 0.30, clampf((absf(angle) - 0.38) / 0.95, 0.0, 1.0))
+	if chasing and _ai_path.size() >= 2 and _ai_path_i < _ai_path.size() - 1 and dist < 24.0:
+		var next_seg := _ai_path[_ai_path_i + 1] - _ai_path[_ai_path_i]
+		next_seg.y = 0.0
+		if next_seg.length_squared() > 1.0:
+			var corner_ang := absf(desired.signed_angle_to(next_seg.normalized(), Vector3.UP))
+			if corner_ang > 0.45:
+				throttle = minf(throttle, lerpf(0.75, 0.34, clampf((corner_ang - 0.45) / 1.1, 0.0, 1.0)))
+	if wall and absf(speed) > 16.0:
+		throttle = minf(throttle, 0.25)
 	return Vector2(clampf(steer, -1, 1), throttle)
 
 

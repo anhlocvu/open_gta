@@ -436,6 +436,73 @@ Resolved far-range 1–2 star police pursuit dropouts and misleading distant cra
 - `tests/test_vietnam_city_and_audio.gd`: 36 checks, 0 failures
 - Total headless verified: **385 checks, 0 failures**.
 
+
+## Session: 2026-12-21 — Reliable Police Cruiser Chase, GTA Dismount & Star-Scaled Foot Combat
+
+### Summary
+Diagnosed and fixed all root causes causing police cruisers to U-turn/orbit instead of chasing, fail to stop and dismount when sighting the player, and refuse to fire weapons, governed by SpecKit (`specs/012-police-chase-dismount-combat/`) and ECC TDD.
+
+### Key Changes
+- **Cruiser Road-Graph Pursuit (`scripts/vehicle.gd`, `scripts/game.gd`)**:
+  - Fixed A* `_ai_path_i` overshoot U-turns in `Vehicle._ai_drive()` by projecting the vehicle along `_ai_path[0] -> _ai_path[1]` and skipping passed starting intersection nodes (`_ai_path_i = 1`), increasing waypoint advance radius (`6.5m -> 8.5m`), and adding vehicle layers (`1 | 4 | 8`) to `clear_direct` corridor checks.
+  - Updated `Game._update_wanted()` to track the player's actual position smoothly (`14m` move threshold, `2.0s` refresh) instead of snapping `last_seen` to distant intersections, and expanded `Game._cops_can_see()` (`58m` cruisers, `26m` foot cops, wider close peripheral awareness).
+  - Updated `Game._update_cops()` to recycle abandoned (`not has_driver`) or far cruisers so backup keeps coming if dismounted cars are left behind.
+- **GTA-Style Cruiser Braking & Dismount (`scripts/vehicle.gd`, `scripts/game.gd`, `scripts/accessibility/a11y_gameplay_controller.gd`)**:
+  - Added firm braking (`forced_brake`) in `Vehicle._physics_process()` when a `Kind.COP` loses its driver (`not has_driver and not occupied`).
+  - Upgraded `Game._deploy_foot_officer()` + `_update_cops()` to brake and vacate the cruiser (`has_driver = false`, `ai_enabled = false`, `chase_target = null`, `braking = true`), play 3D tire screech + car door cues, emit a cooldown-gated NVDA cue (`A11yGameplayController.on_police_dismount()`), and spawn `1–2` officers onto raycast-verified wall-free ground (`_find_clear_dismount_pos()`).
+  - Supported dismount both on foot (`< 19m` with LOS) and when the player is in a slow/stopped vehicle (`target_speed < 11.0`, slowing approaching cruisers to `ai_max_speed = 9.0` inside `22m` before dismounting).
+- **Star-Scaled Officer Combat (`scripts/pedestrian.gd`)**:
+  - Preserved `wanted == 1` as **arrest-only pursuit** (`0` gunshots, `6.5 m/s` rush to `BUSTED`).
+  - Enabled active gunfire at **`wanted >= 2`** across `1.4m..30.0m` (removing the `dist > 4.2` deadzone and lowering initial `_chase_fire_cd` from `1.2s` to `0.35s`), firing both at on-foot players and into occupied player vehicles (`active_vehicle.apply_damage()` + metal hit audio + light grazing damage), with tactical hold/strafe spacing (`< 11.5m` with LOS) and wall+vehicle obstacle steering (`mask = 1 | 4 | 8`).
+
+### Verified Checks (Post-Final-Edit, Headless)
+- `tests/test_police_pursuit.gd`: 20 checks, 0 failures
+- `tests/test_accessibility.gd`: 94 checks, 0 failures
+- `tests/test_accessibility_speech.gd`: 20 checks, 0 failures
+- `tests/test_combat.gd`: 44 checks, 0 failures
+- `tests/test_cover.gd`: 10 checks, 0 failures
+- `tests/test_dealership_and_dev.gd`: 21 checks, 0 failures
+- `tests/test_death_and_explosion.gd`: 29 checks, 0 failures (verified standalone after sequential batch timer overshoot under load)
+- `tests/test_game_integration.gd`: 18 checks, 0 failures
+- `tests/test_harbor_feel.gd`: 13 checks, 0 failures
+- `tests/test_save_and_audio.gd`: 63 checks, 0 failures
+- `tests/test_stage_one.gd`: 24 checks, 0 failures
+- `tests/test_vietnam_city_and_audio.gd`: 36 checks, 0 failures
+- Total headless verified: **392 checks, 0 failures**.
+- **Windows Release Export**:
+  - Exported `export/windows/OperationChaos.exe` (`109,149,184` bytes) and `export/windows/OperationChaos.pck` (`118,077,220` bytes).
+  - Verified `export/windows/OperationChaos.exe --headless --quit-after 5` exits cleanly (`exit code 0`).
+- Note: Interactive gameplay feel, real audio hardware listening, and live Windows `NVDA.exe` speech output remain to be manually confirmed by the user.
+
+
+## Session: 2026-12-22 — Police Spawn Near Player & Vehicle AI Steering Fix
+
+### Summary
+Diagnosed and fixed the root causes preventing police cruisers from appearing near the player when wanted stars increase, governed by SpecKit (`specs/013-fix-police-spawn-pursuit/spec.md`) and ECC TDD.
+
+### Root Causes & Key Changes
+- **Fixed Inverted Vehicle AI Steering & Cornering (`scripts/vehicle.gd`)**:
+  - `Vehicle._physics_process()` rotates via `rotate_y(-steer * turn * signf(speed) * delta)` (`steer > 0` = right, `steer < 0` = left), whereas `Vehicle._ai_drive()` previously computed `steer := clampf(angle / 0.42, -1.0, 1.0)` without negation (and had inverted signs in `_ai_recover_steer` and wall/car fallback steering). Off-axis cruisers steered away from waypoints into corner buildings or off the road grid.
+  - Negated AI steering (`steer := -clampf(angle / 0.42, -1.0, 1.0)`), corrected reverse-recovery and fallback steering signs, added sharp-turn & upcoming `RoadGraph` corner throttle modulation (`9.4m` streets), and added width-aware front whisker rays + sticky `_ai_evade_side` so chasing cruisers bypass blocking vehicles cleanly without chattering.
+- **Nearby Road-Aligned Cop Spawning & Resilient Pool Recycling (`scripts/game.gd`)**:
+  - Updated `_pick_cop_spawn_near()` to prioritize clear road intersections within `32m–95m` (preferring `~46m`, with `24m–145m` fallback) and added `_orient_cop_along_road()` to align spawned/recycled cruisers down the outgoing `RoadGraph` edge with `12.0 m/s` initial rolling speed instead of aiming diagonally into block corners.
+  - Updated `_update_wanted()` to clear `_cop_dispatch_cd` immediately on star rank-up and upgraded `_update_cops()` to scale desired nearby pursuers with star level (`mini(need, 2 + mini(heat.stars / 2, 2))`) and recycle distant (`> 95m`), vacated (`> 40m`), or wrecked (`> 55m`) cruisers so the 6-car pool never stalls permanently.
+
+### Verified Checks (Post-Final-Edit, Headless)
+- `tests/test_police_pursuit.gd`: 24 checks, 0 failures (verified 3 consecutive times + full suite run)
+- `tests/test_accessibility.gd`: 94 checks, 0 failures
+- `tests/test_accessibility_speech.gd`: 20 checks, 0 failures
+- `tests/test_combat.gd`: 44 checks, 0 failures
+- `tests/test_cover.gd`: 10 checks, 0 failures
+- `tests/test_dealership_and_dev.gd`: 21 checks, 0 failures
+- `tests/test_death_and_explosion.gd`: 29 checks, 0 failures
+- `tests/test_game_integration.gd`: 18 checks, 0 failures
+- `tests/test_harbor_feel.gd`: 13 checks, 0 failures
+- `tests/test_save_and_audio.gd`: 63 checks, 0 failures
+- `tests/test_stage_one.gd`: 24 checks, 0 failures
+- `tests/test_vietnam_city_and_audio.gd`: 36 checks, 0 failures
+- Total headless verified: **396 checks, 0 failures**.
+
 <!-- graft:start -->
 ## Graft — repo context graph
 
